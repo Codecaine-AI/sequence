@@ -9,8 +9,8 @@ Run every command from the repo root. This repo sits inside the Codecaine core w
 
 | Area | Owns | Command | Size, wall time |
 |---|---|---|---|
-| `packages/sequence` | Engine: schema, text language, layout, SVG render, lints, agent operations, writing guide | `bun test packages/sequence/src` | 9 files, 127 tests, under 1 s |
-| `packages/climb` | Hill-climb scorer and judge (`bun run climb`) | `bun test packages/climb/src` | 2 files, 25 tests, under 1 s |
+| `packages/sequence` | Engine: schema, text language, layout, SVG render, lints, agent operations, writing guide | `bun test packages/sequence/src` | 9 files, 119 tests, under 1 s |
+| `packages/climb` | Hill-climb scorer and judge (`bun run climb`) | `bun test packages/climb/src` | 2 files, 24 tests, under 1 s |
 | `packages/studio` | Studio UI | no tests; `bun run typecheck:studio` | none |
 
 Routing rules:

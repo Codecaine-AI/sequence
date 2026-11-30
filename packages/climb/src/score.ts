@@ -230,6 +230,21 @@ export async function loadScoreRound({ spec, judges }: { spec: string; judges: r
   const repeated = real.find((path, index) => real.indexOf(path) !== index);
   if (repeated !== undefined) throw new Error(`--scores names ${repeated} more than once: each draw must be its own folder`);
   const draws = await Promise.all(dirs.map((dir) => loadDraw({ dir, judges })));
+  if (draws.length > 1) {
+    const sourceDraws = new Map<string, string>();
+    for (const draw of draws) {
+      for (const score of draw.scores) {
+        const path = join(draw.dir, score.judge, `${score.brief}.json`);
+        const file = await stat(path, { bigint: true });
+        const source = `${file.dev}:${file.ino}`;
+        const previous = sourceDraws.get(source);
+        if (previous !== undefined && previous !== draw.dir) {
+          throw new Error(`${previous} and ${draw.dir} use the same score file for ${score.judge}/${score.brief}`);
+        }
+        sourceDraws.set(source, draw.dir);
+      }
+    }
+  }
   if (discovered.length > 0) {
     return { label: basename(parts[0]!), draws: draws.map((draw) => ({ ...draw, label: basename(dirname(draw.dir)) })) };
   }

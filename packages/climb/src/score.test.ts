@@ -287,3 +287,15 @@ test("a truncated setup manifest cannot turn an incomplete draw into a pass", as
 
   await expect(runScore(input)).rejects.toThrow();
 });
+
+test("two draws cannot reuse the same judge score file", async () => {
+  const root = await mkdtemp(join(tmpdir(), "climb-score-"));
+  const first = join(root, "draw-1/scores/j1");
+  const second = join(root, "draw-2/scores");
+  await mkdir(first, { recursive: true });
+  await mkdir(second, { recursive: true });
+  await writeFile(join(first, "a.json"), JSON.stringify(judgeScore({ judge: "j1", brief: "a", all: 10 })));
+  await symlink(first, join(second, "j1"));
+  await expect(runScore({ rounds: [root], set: "climb", judges: ["j1"], draws: 2, out: join(root, "out") }))
+    .rejects.toThrow(/same score file/);
+});

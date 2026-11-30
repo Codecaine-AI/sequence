@@ -32,4 +32,8 @@ seq
   const [bar] = visible;
   if (!bar) throw new Error("The reply must leave a visible bar");
   expect(reply.x1).toBeCloseTo(bar.rect.x + bar.rect.width);
+
+  const caller = layout.participants.find(({ id }) => id === reply.from);
+  if (!caller) throw new Error("The layout must include the caller's lifeline");
+  expect(bar.rect.x + bar.rect.width / 2).toBeCloseTo(caller.centerX);
 });

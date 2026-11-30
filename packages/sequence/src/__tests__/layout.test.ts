@@ -12,7 +12,7 @@ import {
   type SeqTextAnchor,
   type SequenceLayoutRow,
 } from "../layout";
-import type { SequenceDocument, SequenceItem } from "../schema";
+import { validateSequenceDocument, type SequenceDocument, type SequenceItem } from "../schema";
 
 const participants: SequenceDocument["participants"] = [
   { id: "p1", name: "caller", kind: "actor" },
@@ -504,6 +504,23 @@ describe("layoutSequence", () => {
     expect(calleeBars(layout).map(({ level }) => level)).toEqual([0, 0]);
     expect(first!.rect.y + first!.rect.height).toBeLessThanOrEqual(secondCall.y);
     expect(second!.endMessageId).toBe("done");
+  });
+
+  test.each(["p1", "\u0000turn"])("a returned callee bar clears the divider for caller ID %j", (callerId) => {
+    const doc = documentWith([
+      { kind: "message", id: "call", from: callerId, to: "p2", line: "sync", text: "begin" },
+      { kind: "fragment", id: "result", op: "alt", operands: ["ok", "cancel"].map((guard) => ({
+        guard,
+        items: [{ kind: "message", id: guard, from: "p2", to: callerId, line: "return", text: guard }],
+      })) },
+    ]);
+    doc.participants = participants.map((p) => p.id === "p1" ? { ...p, id: callerId } : p);
+    expect(validateSequenceDocument(doc).errors).toEqual([]);
+    const layout = layoutSequence(doc);
+    const divider = layout.fragments[0]!.dividerYs[0]!;
+    const pieces = layout.activations.filter(({ participantId }) => participantId === "p2");
+    expect(pieces.filter(({ rect }) => rect.y < divider && rect.y + rect.height > divider)).toHaveLength(0);
+    expect(pieces).toHaveLength(2);
   });
 
   test("a bar returned inside alt operands shows one piece per operand, never crossing a divider", () => {

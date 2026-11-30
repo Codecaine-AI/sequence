@@ -369,6 +369,36 @@ seq
     });
   });
 
+  test("ends the Service activation at its reply before an adjacent Peer return to the same caller", () => {
+    const parsed = parseSequenceProgram(`participant 1 text=Caller
+participant 2 text=Service
+participant 3 text=Peer
+seq
+  1 > 2 text=Request
+  opt guard=Work
+    2 --> 1 text=ServiceReply
+    3 --> 1 text=PeerReply`);
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+
+    const layout = layoutSequence(parsed.document);
+    const request = layout.messages.find(({ text }) => text === "Request");
+    const serviceReply = layout.messages.find(({ text }) => text === "ServiceReply");
+    if (!request || !serviceReply) throw new Error("The layout must include the request and Service reply");
+
+    const bar = layout.activations.find(({ startMessageId, participantId }) =>
+      startMessageId === request.id && participantId === request.to,
+    );
+    if (!bar) throw new Error("The request must open a Service activation");
+
+    expect({
+      endMessageId: bar.endMessageId,
+      bottom: bar.rect.y + bar.rect.height,
+    }).toEqual({
+      endMessageId: serviceReply.id,
+      bottom: serviceReply.y,
+    });
+  });
+
   test("closes an outer activation from a return inside a nested fragment operand", () => {
     const layout = layoutSequence(documentWith([
       { kind: "message", id: "call", from: "p1", to: "p2", line: "sync", text: "begin" },

@@ -207,6 +207,21 @@ describe("sequence SVG rendering", () => {
     expect(renderSequenceSvgString(minimal)).toContain("request");
   });
 
+  test("each mounted viewer resolves its arrowhead to its own message color", () => {
+    const colors = ["#c02020", "#2050c0"];
+    const { container } = render(<>{colors.map((stroke) =>
+      <SequenceViewer key={stroke} document={{ ...minimal, style: { message: { stroke } } }} />
+    )}</>);
+
+    const paints = [...container.querySelectorAll("svg")].map((svg) => {
+      const arrow = svg.querySelector("line[marker-end]")!;
+      const id = /^url\(#(.+)\)$/.exec(arrow.getAttribute("marker-end")!)![1]!;
+      const marker = arrow.ownerDocument.getElementById(id);
+      return [arrow.getAttribute("stroke"), marker?.querySelector("path")?.getAttribute("fill")];
+    });
+    expect(paints).toEqual(colors.map((stroke) => [stroke, stroke]));
+  });
+
   test("defines the three UML arrowhead styles", () => {
     const svg = renderSequenceSvgString(loginFlow);
     expect(svg.match(/<marker\b/g)).toHaveLength(3);

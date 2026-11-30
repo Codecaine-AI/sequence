@@ -94,7 +94,7 @@ export function listDrafts(): StudioDraft[] {
 export function createDraft(
   document: SequenceDocument,
   title?: string,
-): StudioDraft {
+): StudioDraft | null {
   const drafts = readDrafts();
   const draft: StudioDraft = {
     id: document.id,
@@ -105,8 +105,7 @@ export function createDraft(
   };
 
   drafts[draft.id] = draft;
-  writeDrafts(drafts);
-  return cloneDraft(draft);
+  return writeDrafts(drafts) ? cloneDraft(draft) : null;
 }
 
 type DraftIdentity = Pick<StudioDraft, "id" | "generation">;

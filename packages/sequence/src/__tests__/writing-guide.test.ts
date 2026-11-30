@@ -39,3 +39,9 @@ test("markdownSection keeps example headings in the section body", () => {
   const markdown = ["## Decisions", body, "## Next", "Outside."].join("\n");
   expect(markdownSection(markdown, "Decisions")).toBe(body);
 });
+
+test("markdownSection stops after a list-contained fence with an indented closer", () => {
+  const body = ["- Example:", "", "  ```markdown", "  ## Inside", "    ```", "", "After."].join("\n");
+  const markdown = ["## Decisions", body, "## Next", "Outside."].join("\n");
+  expect(markdownSection(markdown, "Decisions")).toBe(body);
+});

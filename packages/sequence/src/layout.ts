@@ -301,10 +301,9 @@ interface MutableActivation {
   startMessageId: string;
   endMessageId?: string;
   /**
-   * Set on a bar for a sync call with no matching return: where the bar ends
-   * if no later row of its lifeline extends it.
+   * Last row covered by a callee bar for a sync call with no matching return.
    */
-  shortEnd?: number;
+  shortEndRow?: SequenceMessageLayout;
   /**
    * Set on a caller-side bar: the rows that end its turn, one per path
    * through the frames it ends inside.
@@ -511,7 +510,7 @@ export function layoutSequence(
   // An over note on an active bar moves beside the bar, which needs a
   // note's width of room; which notes do comes out of a pass too.
   if (
-    pass.turnEndSends.size > 0
+    pass.fullBandAsyncRows.size > 0
     || pass.dockingExcess.size > 0
     || pass.notesBesideBars.size > 0
     || (pass.activationDepth.size > 0 && pass.layout.notes.length > 0)
@@ -520,7 +519,7 @@ export function layoutSequence(
       ...hints,
       activationDepth: pass.activationDepth,
       dockingExcess: pass.dockingExcess,
-      turnEndSends: pass.turnEndSends,
+      fullBandAsyncRows: pass.fullBandAsyncRows,
       notesBesideBars: pass.notesBesideBars,
     };
     pass = computeLayout(doc, metrics, hints);
@@ -533,8 +532,8 @@ export function layoutSequence(
 
 /** Results of an earlier pass that a later pass lays out around. */
 interface LayoutHints {
-  /** Async sends whose caller bar fills the row band to its bottom. */
-  turnEndSends: ReadonlySet<string>;
+  /** Async rows at frame edges where an activation ends at the band bottom. */
+  fullBandAsyncRows: ReadonlySet<string>;
   titleLineCount: number;
   /** Deepest activation level per participant id, where deeper than 0. */
   activationDepth: ReadonlyMap<string, number>;
@@ -548,7 +547,7 @@ interface LayoutHints {
 }
 
 const NO_HINTS: LayoutHints = {
-  turnEndSends: new Set(),
+  fullBandAsyncRows: new Set(),
   titleLineCount: 1,
   activationDepth: new Map(),
   dockingExcess: new Map(),
@@ -562,7 +561,7 @@ interface LayoutPass extends Omit<LayoutHints, "titleLineCount"> {
 function computeLayout(
   doc: SequenceDocument,
   metrics: ResolvedSequenceTextMetrics,
-  { titleLineCount, activationDepth, dockingExcess, notesBesideBars, turnEndSends }: LayoutHints,
+  { titleLineCount, activationDepth, dockingExcess, notesBesideBars, fullBandAsyncRows }: LayoutHints,
 ): LayoutPass {
   const rawScale = doc.style.scale;
   const scale = typeof rawScale === "number" && Number.isFinite(rawScale) && rawScale > 0
@@ -910,7 +909,7 @@ function computeLayout(
   const asyncSendersAtEdges = new Map<string, string>();
   /**
    * How far a frame edge or divider sits from the content of the row next
-   * to it. A full-band bar on a sync call or a final send keeps
+   * to it. A full-band bar on a sync call or an async row keeps
    * BAR_EDGE_GAP below the band. A note box keeps NOTE_EDGE_GAP. Any other
    * row keeps `pad` from its arrow, or from a nested frame's edge.
    */
@@ -918,7 +917,7 @@ function computeLayout(
     if (item?.kind === "note") return unit(SEQUENCE_LAYOUT.NOTE_EDGE_GAP);
     if (item?.kind !== "message") return pad;
     if (item.line === "async") asyncSendersAtEdges.set(item.id, item.from);
-    return item.line === "sync" || turnEndSends.has(item.id)
+    return item.line === "sync" || fullBandAsyncRows.has(item.id)
       ? rowHeight / 2 + unit(SEQUENCE_LAYOUT.BAR_EDGE_GAP)
       : pad;
   };
@@ -1423,8 +1422,8 @@ function computeLayout(
     // without that lifeline, at a frame, or at the end of its scope.
     const closeShortBars = (keep: (activation: MutableActivation) => boolean): void => {
       for (const activation of local) {
-        if (activation.shortEnd === undefined || !isOpen(activation, closedHere) || keep(activation)) continue;
-        closeActivation(activation, Math.min(activation.shortEnd, scope.endY));
+        if (!activation.shortEndRow || !isOpen(activation, closedHere) || keep(activation)) continue;
+        closeActivation(activation, Math.min(rowBandEnd(activation.shortEndRow), scope.endY));
       }
     };
     for (const [eventIndex, event] of scope.events.entries()) {
@@ -1499,8 +1498,8 @@ function computeLayout(
         && (activation.participantId === row.from || activation.participantId === row.to)
         && !(row.line === "sync" && activation.participantId === row.to && activation.callerId === row.from));
       for (const activation of local) {
-        if (activation.shortEnd !== undefined && isOpen(activation, closedHere) && !stackedSelf(activation)) {
-          activation.shortEnd = Math.max(activation.shortEnd, rowBandEnd(row));
+        if (activation.shortEndRow && isOpen(activation, closedHere) && !stackedSelf(activation)) {
+          activation.shortEndRow = row;
         }
       }
       for (const turn of callerTurns.get(row.id) ?? []) {
@@ -1551,7 +1550,7 @@ function computeLayout(
               height: -1,
             },
             startMessageId: row.id,
-            shortEnd: unmatched ? rowBandEnd(row) : undefined,
+            shortEndRow: unmatched ? row : undefined,
             cuts: [],
           };
           local.push(activation);
@@ -1932,12 +1931,14 @@ function computeLayout(
     notes,
     activations,
   };
-  // Only the merged turn's actual last send can leave its bar at an edge.
-  const asyncTurnEnds = new Set<string>();
+  const asyncRowsWithFullBars = new Set<string>();
   for (const bar of bars) {
     if (bar.endIds && bar.endMessageId !== undefined && asyncSendersAtEdges.get(bar.endMessageId) === bar.participantId) {
-      asyncTurnEnds.add(bar.endMessageId);
+      asyncRowsWithFullBars.add(bar.endMessageId);
+    }
+    if (bar.shortEndRow && bar.endMessageId === undefined && asyncSendersAtEdges.has(bar.shortEndRow.id)) {
+      asyncRowsWithFullBars.add(bar.shortEndRow.id);
     }
   }
-  return { layout, activationDepth: deepestLevels, dockingExcess: excessByMessage, notesBesideBars: notesOnBars, turnEndSends: asyncTurnEnds };
+  return { layout, activationDepth: deepestLevels, dockingExcess: excessByMessage, notesBesideBars: notesOnBars, fullBandAsyncRows: asyncRowsWithFullBars };
 }

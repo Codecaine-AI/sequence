@@ -1319,6 +1319,29 @@ describe("layoutSequence", () => {
     expect(frame.y + frame.height - (caller.y + caller.height)).toBeGreaterThanOrEqual(SEQUENCE_LAYOUT.BAR_EDGE_GAP);
   });
 
+  test.each([
+    [40, "p3"],
+    [40, "p2"],
+    [80, "p3"],
+    [80, "p2"],
+  ] as const)("an unanswered call's callee bar clears the frame at row gap %i after sending to %s", (rowGap, to) => {
+    const layout = layoutSequence(documentWith([{
+      kind: "fragment", id: "guard", op: "opt",
+      operands: [{ guard: "ready", items: [
+        { kind: "message", id: "request", from: "p1", to: "p2", line: "sync", text: "request" },
+        { kind: "message", id: "notify", from: "p2", to, line: "async", text: "notify" },
+      ] }],
+    }], { surface: { rowGap } }));
+    const { rect } = layout.activations.find(({ participantId, startMessageId }) =>
+      participantId === "p2" && startMessageId === "request")!;
+    const frame = layout.fragments[0]!.outer;
+    const send = layout.messages.find(({ id }) => id === "notify")!;
+    const barBottom = rect.y + rect.height;
+
+    expect(barBottom).toBe(send.y2 + rowGap / 2);
+    expect(frame.y + frame.height - barBottom).toBe(SEQUENCE_LAYOUT.BAR_EDGE_GAP);
+  });
+
   test.each(["async", "return"] as const)("frame edges clear short bars and the last %s message", (line) => {
     const layout = layoutSequence(documentWith([
       { kind: "message", id: "call", from: "p1", to: "p2", line: "sync", text: "call" },

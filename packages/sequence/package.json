@@ -29,7 +29,8 @@
   "dependencies": {
     "@codecaine-ai/design-system": "workspace:*",
     "@codecaine-ai/text-measure": "workspace:*",
-    "@sinclair/typebox": "0.34.49"
+    "@sinclair/typebox": "0.34.49",
+    "mdast-util-from-markdown": "^2.0.3"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^20.9.0",

@@ -34,14 +34,14 @@ test("rejects an unknown text attribute in a code block", () => {
   })).toThrow(/highlight/);
 });
 
-test("markdownSection keeps example headings in the section body", () => {
-  const body = ["Before.", "```markdown", "## Example", "```", "After."].join("\n");
-  const markdown = ["## Decisions", body, "## Next", "Outside."].join("\n");
-  expect(markdownSection(markdown, "Decisions")).toBe(body);
-});
-
-test("markdownSection stops after a list-contained fence with an indented closer", () => {
-  const body = ["- Example:", "", "  ```markdown", "  ## Inside", "    ```", "", "After."].join("\n");
-  const markdown = ["## Decisions", body, "## Next", "Outside."].join("\n");
+test.each([
+  ["backtick fence", ["Before.", "```markdown", "## Example", "```", "After."]],
+  ["longer backtick fence", ["````markdown", "```", "    ````", "## Example", "````"]],
+  ["tilde fence", ["~~~markdown", "## Example", "~~~"]],
+  ["list fence with an indented closer", ["- Example:", "", "  ```markdown", "  ## Inside", "    ```", "", "After."]],
+  ["list fence closed by the list end", ["10. Example:", "", "    ~~~markdown", "    ## Inside"]],
+])("markdownSection returns the exact section body with a %s", (_, lines) => {
+  const body = lines.join("\r\n");
+  const markdown = ["## Decisions", body, "## Next", "Outside."].join("\r\n");
   expect(markdownSection(markdown, "Decisions")).toBe(body);
 });

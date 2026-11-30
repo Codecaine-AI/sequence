@@ -338,15 +338,14 @@ seq
     });
   });
 
-  test("ends an inherited Service activation at the first return when a signal separates the returns", () => {
+  test("ends an inherited Service activation at the first return before a signal to the same caller", () => {
     const parsed = parseSequenceProgram(`participant 1 text=Caller
 participant 2 text=Service
-participant 3 text=Peer
 seq
   1 > 2 text=Request
   opt guard=Work
     2 --> 1 text=First
-    2 -> 3 text=Signal
+    2 -> 1 text=Signal
     2 --> 1 text=Last`);
     if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
 

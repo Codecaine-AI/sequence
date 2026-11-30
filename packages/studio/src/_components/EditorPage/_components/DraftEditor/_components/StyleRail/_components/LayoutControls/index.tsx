@@ -72,7 +72,7 @@ export function LayoutControls({ style, onPatch }: LayoutControlsProps) {
           value={style.participant?.padding}
         />
         <SliderRow
-          effective={4}
+          effective={0}
           format={px}
           label="Corner radius"
           max={20}
@@ -90,7 +90,7 @@ export function LayoutControls({ style, onPatch }: LayoutControlsProps) {
         title="Lifelines"
       >
         <SliderRow
-          effective={5}
+          effective={6}
           format={(value) => (value === 0 ? "solid" : px(value))}
           label="Dash"
           max={24}

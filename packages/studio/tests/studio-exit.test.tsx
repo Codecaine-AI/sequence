@@ -26,3 +26,14 @@ test("leaving Studio immediately after a valid text edit saves it to the draft",
   if (!savedDraft) throw new Error("The draft disappeared after leaving Studio");
   expect(serializeSequenceProgram(savedDraft.document)).toBe(program);
 });
+
+test("leaving with invalid pending text preserves the last saved document", () => {
+  render(<App />);
+  fireEvent.click(screen.getByRole("button", { name: /New sequence/ }));
+  const before = listDrafts();
+  fireEvent.change(screen.getByRole("textbox", { name: "Sequence program" }), {
+    target: { value: "not a sequence program" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Gallery" }));
+  expect(listDrafts()).toEqual(before);
+});

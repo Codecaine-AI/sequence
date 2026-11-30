@@ -8,7 +8,7 @@ import { StyleToggle } from "./_components/StyleToggle";
 import { ThemeToggle } from "./_components/ThemeToggle";
 import { useStyleInspector } from "./useStyleInspector";
 import { Icon } from "@/shared/_components/Icon";
-import { createDraft, listDrafts } from "@/shared/draft-store";
+import { createDraft, listDrafts, observeDrafts } from "@/shared/draft-store";
 import { MINIMAL_FIXTURE, cloneSequenceDocument, nextDraftId } from "@/shared/fixtures";
 
 /**
@@ -19,7 +19,7 @@ import { MINIMAL_FIXTURE, cloneSequenceDocument, nextDraftId } from "@/shared/fi
  * Style rail is the inspector. Nav hrefs are virtual paths for resolveNav; the
  * pages have no URLs, so nav rows are buttons.
  */
-type Route = { name: "gallery" } | { name: "editor"; draftId: string };
+type Route = { name: "gallery" } | { name: "editor"; draftId: string; generation?: string };
 
 const APP_NAME = "Sequence Studio";
 // One key for the theme toggle in every page's topbar actions, so React keeps
@@ -32,9 +32,14 @@ const DRAFT_PATH_PREFIX = "/drafts/";
 
 const draftPath = (draftId: string): string => `${DRAFT_PATH_PREFIX}${encodeURIComponent(draftId)}`;
 
+function editorRoute(draftId: string): Route {
+  const draft = listDrafts().find((entry) => entry.id === draftId);
+  return { name: "editor", draftId, generation: draft?.generation };
+}
+
 function routeFromPath(path: string): Route {
   return path.startsWith(DRAFT_PATH_PREFIX)
-    ? { name: "editor", draftId: decodeURIComponent(path.slice(DRAFT_PATH_PREFIX.length)) }
+    ? editorRoute(decodeURIComponent(path.slice(DRAFT_PATH_PREFIX.length)))
     : { name: "gallery" };
 }
 
@@ -56,8 +61,10 @@ export function App() {
   const drafts = useMemo(() => listDrafts(), [route, draftsVersion]);
   const refreshDrafts = useCallback(() => setDraftsVersion((version) => version + 1), []);
 
+  useEffect(() => observeDrafts(refreshDrafts), [refreshDrafts]);
+
   const navigate = useCallback((path: string) => setRoute(routeFromPath(path)), []);
-  const openDraft = useCallback((draftId: string) => setRoute({ name: "editor", draftId }), []);
+  const openDraft = useCallback((draftId: string) => setRoute(editorRoute(draftId)), []);
 
   const seedDraft = useCallback(
     (source: SequenceDocument, title: string) => {
@@ -72,7 +79,9 @@ export function App() {
   // The one answer to "does the open draft exist": the topbar, the inspector
   // and the page all follow it, so a draft deleted in another tab gives the
   // not-found page, never a mix of not-found chrome and a live editor.
-  const currentDraft = route.name === "editor" ? drafts.find((draft) => draft.id === route.draftId) : undefined;
+  const currentDraft = route.name === "editor"
+    ? drafts.find((draft) => draft.id === route.draftId && draft.generation === route.generation)
+    : undefined;
   // The Style toggle, the inspector and the editor's title slot exist only
   // while a draft is open; a missing draft gets a plain page.
   const editing = currentDraft !== undefined;
@@ -148,7 +157,7 @@ export function App() {
       >
         {route.name === "editor" ? (
           <EditorPage
-            key={route.draftId}
+            key={JSON.stringify([route.draftId, route.generation])}
             draft={currentDraft}
             slots={slots}
             onDraftsChanged={refreshDrafts}

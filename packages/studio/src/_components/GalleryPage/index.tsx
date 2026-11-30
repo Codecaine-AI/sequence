@@ -28,7 +28,7 @@ export function GalleryPage({
   const renameDraftCard = (draft: StudioDraft) => {
     const requested = window.prompt("Rename draft", draft.title)?.trim();
     if (!requested || requested === draft.title) return;
-    renameDraft(draft.id, requested);
+    renameDraft(draft, requested);
     onDraftsChanged();
   };
 

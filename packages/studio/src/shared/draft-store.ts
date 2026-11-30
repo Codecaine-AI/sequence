@@ -8,6 +8,8 @@ const STORAGE_KEY = "sequence-studio-drafts";
 
 export type StudioDraft = {
   id: string;
+  /** Absent on drafts created before Studio tracked reuse of draft IDs. */
+  generation?: string;
   title: string;
   updatedAt: string;
   document: SequenceDocument;
@@ -32,6 +34,7 @@ function isStoredDraft(value: unknown): value is StudioDraft {
   const candidate = value as Partial<StudioDraft>;
   return (
     typeof candidate.id === "string" &&
+    (candidate.generation === undefined || typeof candidate.generation === "string") &&
     typeof candidate.title === "string" &&
     typeof candidate.updatedAt === "string" &&
     !!candidate.document &&
@@ -61,22 +64,25 @@ function readDrafts(): DraftMap {
   }
 }
 
-function writeDrafts(drafts: DraftMap): void {
-  if (typeof window === "undefined") return;
+export function observeDrafts(refresh: () => void): () => void {
+  const onStorage = (event: StorageEvent) => {
+    if (event.storageArea === window.localStorage && (event.key === STORAGE_KEY || event.key === null)) {
+      refresh();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  return () => window.removeEventListener("storage", onStorage);
+}
+
+function writeDrafts(drafts: DraftMap): boolean {
+  if (typeof window === "undefined") return false;
 
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(drafts));
+    return true;
   } catch {
-    // A blocked or full localStorage should not make the studio unusable.
+    return false;
   }
-}
-
-function draftTitle(
-  document: SequenceDocument,
-  requestedTitle?: string,
-  existingTitle?: string,
-): string {
-  return requestedTitle ?? existingTitle ?? document.title ?? document.id;
 }
 
 export function listDrafts(): StudioDraft[] {
@@ -92,7 +98,8 @@ export function createDraft(
   const drafts = readDrafts();
   const draft: StudioDraft = {
     id: document.id,
-    title: draftTitle(document, title),
+    generation: Array.from(crypto.getRandomValues(new Uint32Array(4))).join("-"),
+    title: title ?? document.title ?? document.id,
     updatedAt: new Date().toISOString(),
     document: cloneDocument(document),
   };
@@ -102,36 +109,22 @@ export function createDraft(
   return cloneDraft(draft);
 }
 
-export function renameDraft(id: string, title: string): StudioDraft | undefined {
-  const drafts = readDrafts();
-  const existing = drafts[id];
-  if (!existing) return undefined;
+type DraftIdentity = Pick<StudioDraft, "id" | "generation">;
 
-  const renamed: StudioDraft = {
-    ...existing,
-    title,
-    updatedAt: new Date().toISOString(),
-  };
-  drafts[id] = renamed;
-  writeDrafts(drafts);
-  return cloneDraft(renamed);
+function updateDraft(identity: DraftIdentity, patch: Partial<Pick<StudioDraft, "title" | "document">>): boolean {
+  const drafts = readDrafts();
+  const existing = drafts[identity.id];
+  if (!existing || existing.generation !== identity.generation) return false;
+  drafts[identity.id] = { ...existing, ...patch, updatedAt: new Date().toISOString() };
+  return writeDrafts(drafts);
 }
 
-export function saveDraft(
-  document: SequenceDocument,
-  title?: string,
-): StudioDraft {
-  const drafts = readDrafts();
-  const draft: StudioDraft = {
-    id: document.id,
-    title: draftTitle(document, title, drafts[document.id]?.title),
-    updatedAt: new Date().toISOString(),
-    document: cloneDocument(document),
-  };
+export function renameDraft(draft: StudioDraft, title: string): boolean {
+  return updateDraft(draft, { title });
+}
 
-  drafts[draft.id] = draft;
-  writeDrafts(drafts);
-  return cloneDraft(draft);
+export function saveDraft(draft: StudioDraft, document: SequenceDocument): boolean {
+  return updateDraft(draft, { document });
 }
 
 export function deleteDraft(id: string): void {

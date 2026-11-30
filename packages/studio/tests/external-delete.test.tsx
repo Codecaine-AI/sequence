@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { deleteDraft, listDrafts } from "../src/shared/draft-store";
+import { serializeSequenceProgram } from "@codecaine-ai/sequence";
+import { createDraft, deleteDraft, listDrafts } from "../src/shared/draft-store";
 import { App } from "../src/App";
 
 afterEach(() => {
@@ -17,6 +18,8 @@ test("an open draft shows the missing page when another tab deletes it", () => {
   const key = "sequence-studio-drafts";
   const storageArea = window.localStorage;
   const oldValue = storageArea.getItem(key);
+  const pending = serializeSequenceProgram({ ...draft.document, title: "Pending edit" });
+  fireEvent.change(screen.getByRole("textbox", { name: "Sequence program" }), { target: { value: pending } });
   deleteDraft(draft.id);
   expect(listDrafts()).toHaveLength(0);
   fireEvent(window, new StorageEvent("storage", {
@@ -24,4 +27,17 @@ test("an open draft shows the missing page when another tab deletes it", () => {
   }));
 
   expect(screen.queryByText("This draft was not found.")).toBeTruthy();
+  expect(listDrafts()).toHaveLength(0);
+});
+
+test("a stale editor cannot write to a new draft with the same ID", () => {
+  render(<App />);
+  fireEvent.click(screen.getByRole("button", { name: /New sequence/ }));
+  const [original] = listDrafts();
+  deleteDraft(original.id);
+  const replacement = createDraft({ ...original.document, title: "Replacement" });
+
+  // The next edit can arrive before the browser delivers the storage event.
+  fireEvent.change(screen.getByRole("slider", { name: /Corner radius/ }), { target: { value: "12" } });
+  expect(listDrafts()).toEqual([replacement]);
 });

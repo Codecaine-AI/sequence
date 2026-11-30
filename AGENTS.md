@@ -11,7 +11,7 @@ Run every command from the repo root. This repo sits inside the Codecaine core w
 |---|---|---|---|
 | `packages/sequence` | Engine: schema, text language, layout, SVG render, lints, agent operations, writing guide | `bun test packages/sequence/src` | 9 files, 119 tests, under 1 s |
 | `packages/climb` | Hill-climb scorer and judge (`bun run climb`) | `bun test packages/climb/src` | 2 files, 24 tests, under 1 s |
-| `packages/studio` | Studio UI | no tests; `bun run typecheck:studio` | none |
+| `packages/studio` | Studio UI | `bun test packages/studio/tests` | under 2 s |
 
 Routing rules:
 - A change in `packages/sequence/src` runs sequence and climb, plus `bun run typecheck` (studio imports the engine).

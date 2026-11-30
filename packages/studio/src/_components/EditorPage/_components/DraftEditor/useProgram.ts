@@ -4,7 +4,7 @@ import {
   serializeSequenceProgram,
   type SequenceDocument,
 } from "@codecaine-ai/sequence";
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { ParseState, ProgramError } from "./types";
 import { errorsFromOperation } from "./utils";
 
@@ -17,7 +17,7 @@ import { errorsFromOperation } from "./utils";
 export function useProgram(
   initialDocument: SequenceDocument,
   docRef: RefObject<SequenceDocument>,
-  replaceDocument: (nextDocument: SequenceDocument) => void,
+  replaceDocument: (nextDocument: SequenceDocument, leaving?: boolean) => void,
 ): {
   program: string;
   setProgram: (program: string) => void;
@@ -25,38 +25,57 @@ export function useProgram(
   parseState: ParseState;
   formatProgram: () => void;
 } {
-  const [program, setProgram] = useState(() =>
+  const [program, setProgramText] = useState(() =>
     serializeSequenceProgram(initialDocument),
   );
   const [errors, setErrors] = useState<ProgramError[]>([]);
   const [parseState, setParseState] = useState<ParseState>("valid");
 
-  useEffect(() => {
+  const pending = useRef<((leaving: boolean) => void) | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+
+  const setProgram = (text: string) => {
+    setProgramText(text);
     setParseState("pending");
-    const timer = window.setTimeout(() => {
-      const parsed = parseSequenceProgram(program);
+    window.clearTimeout(timer.current);
+    pending.current = (leaving) => {
+      pending.current = null;
+      window.clearTimeout(timer.current);
+      const parsed = parseSequenceProgram(text);
       if (!parsed.ok) {
-        setErrors(parsed.errors);
-        setParseState("error");
+        if (!leaving) {
+          setErrors(parsed.errors);
+          setParseState("error");
+        }
         return;
       }
-
       const applied = applySequenceOperations(docRef.current, [
-        { type: "setProgram", program },
+        { type: "setProgram", program: text },
       ]);
       if (!applied.ok) {
-        setErrors(errorsFromOperation(applied.errors));
-        setParseState("error");
+        if (!leaving) {
+          setErrors(errorsFromOperation(applied.errors));
+          setParseState("error");
+        }
         return;
       }
+      if (!leaving) {
+        setErrors([]);
+        setParseState("valid");
+      }
+      replaceDocument(applied.document, leaving);
+    };
+    timer.current = window.setTimeout(() => pending.current?.(false), 150);
+  };
 
-      setErrors([]);
-      setParseState("valid");
-      replaceDocument(applied.document);
-    }, 150);
-
-    return () => window.clearTimeout(timer);
-  }, [program, replaceDocument]);
+  useEffect(() => {
+    const flushPage = () => pending.current?.(false);
+    window.addEventListener("pagehide", flushPage);
+    return () => {
+      window.removeEventListener("pagehide", flushPage);
+      pending.current?.(true);
+    };
+  }, []);
 
   const formatProgram = () => {
     const parsed = parseSequenceProgram(program);

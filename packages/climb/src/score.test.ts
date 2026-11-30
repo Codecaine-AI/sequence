@@ -211,6 +211,31 @@ describe("runScore", () => {
     expect(table).toContain("| **Gate** | | **FAIL** (2) | **FAIL** (1) |");
   });
 
+  test("a trailing comma cannot supply the third draw from the working directory", async () => {
+    const root = await mkdtemp(join(tmpdir(), "climb-score-"));
+    const score = judgeScore({ judge: "j1", brief: "a", all: 10 });
+    for (const folder of ["first", "second", "cwd"]) {
+      const dir = join(root, folder, score.judge);
+      await mkdir(dir, { recursive: true });
+      await writeFile(join(dir, "a.json"), JSON.stringify(score));
+    }
+    const previous = process.cwd();
+    try {
+      process.chdir(join(root, "cwd"));
+      const input = { set: "climb" as const, judges: ["j1"], out: join(root, "out"), draws: 3 };
+      const named = [join(root, "first"), join(root, "second")].join(",");
+      const control = await runScore({ ...input, rounds: [`${named},.`] });
+      expect(control.gate.pass).toBe(true);
+      const passed = await runScore({ ...input, rounds: [`${named},`] }).then(
+        (result) => result.gate.pass,
+        () => false,
+      );
+      expect(passed).toBe(false);
+    } finally {
+      process.chdir(previous);
+    }
+  });
+
   test("refuses a comma list that names the same score folder twice", async () => {
     const root = await mkdtemp(join(tmpdir(), "climb-score-"));
     await mkdir(join(root, "a/scores/j1"), { recursive: true });

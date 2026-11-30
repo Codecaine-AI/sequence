@@ -510,7 +510,7 @@ export function layoutSequence(
   // An over note on an active bar moves beside the bar, which needs a
   // note's width of room; which notes do comes out of a pass too.
   if (
-    pass.fullBandAsyncRows.size > 0
+    pass.fullBandRows.size > 0
     || pass.dockingExcess.size > 0
     || pass.notesBesideBars.size > 0
     || (pass.activationDepth.size > 0 && pass.layout.notes.length > 0)
@@ -519,7 +519,7 @@ export function layoutSequence(
       ...hints,
       activationDepth: pass.activationDepth,
       dockingExcess: pass.dockingExcess,
-      fullBandAsyncRows: pass.fullBandAsyncRows,
+      fullBandRows: pass.fullBandRows,
       notesBesideBars: pass.notesBesideBars,
     };
     pass = computeLayout(doc, metrics, hints);
@@ -532,8 +532,8 @@ export function layoutSequence(
 
 /** Results of an earlier pass that a later pass lays out around. */
 interface LayoutHints {
-  /** Async rows at frame edges where an activation ends at the band bottom. */
-  fullBandAsyncRows: ReadonlySet<string>;
+  /** Non-sync rows at frame edges where an activation ends at the band bottom. */
+  fullBandRows: ReadonlySet<string>;
   titleLineCount: number;
   /** Deepest activation level per participant id, where deeper than 0. */
   activationDepth: ReadonlyMap<string, number>;
@@ -547,7 +547,7 @@ interface LayoutHints {
 }
 
 const NO_HINTS: LayoutHints = {
-  fullBandAsyncRows: new Set(),
+  fullBandRows: new Set(),
   titleLineCount: 1,
   activationDepth: new Map(),
   dockingExcess: new Map(),
@@ -561,7 +561,7 @@ interface LayoutPass extends Omit<LayoutHints, "titleLineCount"> {
 function computeLayout(
   doc: SequenceDocument,
   metrics: ResolvedSequenceTextMetrics,
-  { titleLineCount, activationDepth, dockingExcess, notesBesideBars, fullBandAsyncRows }: LayoutHints,
+  { titleLineCount, activationDepth, dockingExcess, notesBesideBars, fullBandRows }: LayoutHints,
 ): LayoutPass {
   const rawScale = doc.style.scale;
   const scale = typeof rawScale === "number" && Number.isFinite(rawScale) && rawScale > 0
@@ -906,18 +906,18 @@ function computeLayout(
    */
   const bandBlank = (item: SequenceItem | undefined): number =>
     item?.kind === "fragment" ? 0 : item?.kind === "note" ? noteBottomMargin : rowHeight / 2;
-  const asyncSendersAtEdges = new Map<string, string>();
+  const messagesAtEdges = new Map<string, SequenceMessage>();
   /**
    * How far a frame edge or divider sits from the content of the row next
-   * to it. A full-band bar on a sync call or an async row keeps
-   * BAR_EDGE_GAP below the band. A note box keeps NOTE_EDGE_GAP. Any other
+   * to it. A sync call or a row with a full-band bar keeps BAR_EDGE_GAP
+   * below the band. A note box keeps NOTE_EDGE_GAP. Any other
    * row keeps `pad` from its arrow, or from a nested frame's edge.
    */
   const edgeGap = (item: SequenceItem | undefined, pad: number): number => {
     if (item?.kind === "note") return unit(SEQUENCE_LAYOUT.NOTE_EDGE_GAP);
     if (item?.kind !== "message") return pad;
-    if (item.line === "async") asyncSendersAtEdges.set(item.id, item.from);
-    return item.line === "sync" || fullBandAsyncRows.has(item.id)
+    if (item.line !== "sync") messagesAtEdges.set(item.id, item);
+    return item.line === "sync" || fullBandRows.has(item.id)
       ? rowHeight / 2 + unit(SEQUENCE_LAYOUT.BAR_EDGE_GAP)
       : pad;
   };
@@ -1931,14 +1931,15 @@ function computeLayout(
     notes,
     activations,
   };
-  const asyncRowsWithFullBars = new Set<string>();
+  const fullBandRowsAtEdges = new Set<string>();
   for (const bar of bars) {
-    if (bar.endIds && bar.endMessageId !== undefined && asyncSendersAtEdges.get(bar.endMessageId) === bar.participantId) {
-      asyncRowsWithFullBars.add(bar.endMessageId);
+    const end = bar.endMessageId === undefined ? undefined : messagesAtEdges.get(bar.endMessageId);
+    if (bar.endIds && end?.line === "async" && end.from === bar.participantId) {
+      fullBandRowsAtEdges.add(end.id);
     }
-    if (bar.shortEndRow && bar.endMessageId === undefined && asyncSendersAtEdges.has(bar.shortEndRow.id)) {
-      asyncRowsWithFullBars.add(bar.shortEndRow.id);
+    if (bar.shortEndRow && bar.endMessageId === undefined && messagesAtEdges.has(bar.shortEndRow.id)) {
+      fullBandRowsAtEdges.add(bar.shortEndRow.id);
     }
   }
-  return { layout, activationDepth: deepestLevels, dockingExcess: excessByMessage, notesBesideBars: notesOnBars, fullBandAsyncRows: asyncRowsWithFullBars };
+  return { layout, activationDepth: deepestLevels, dockingExcess: excessByMessage, notesBesideBars: notesOnBars, fullBandRows: fullBandRowsAtEdges };
 }

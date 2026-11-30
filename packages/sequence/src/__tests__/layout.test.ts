@@ -12,7 +12,7 @@ import {
   type SeqTextAnchor,
   type SequenceLayoutRow,
 } from "../layout";
-import type { SequenceDocument, SequenceItem } from "../schema";
+import { validateSequenceDocument, type SequenceDocument, type SequenceItem } from "../schema";
 
 const participants: SequenceDocument["participants"] = [
   { id: "p1", name: "caller", kind: "actor" },
@@ -354,7 +354,7 @@ describe("layoutSequence", () => {
     expect(activation.rect.y).toBe(call.y);
   });
 
-  test("an operand that does not return an outer bar gives its own calls their bars", () => {
+  test.each([false, true])("an operand gives a later call its own bar after an interruption (initial send: %s)", (initialSend) => {
     const layout = layoutSequence(documentWith([
       { kind: "message", id: "call", from: "p1", to: "p2", line: "sync", text: "check" },
       {
@@ -366,6 +366,9 @@ describe("layoutSequence", () => {
           {
             guard: "fresh",
             items: [
+              ...(initialSend ? [{
+                kind: "message" as const, id: "initial", from: "p2", to: "p3", line: "async" as const, text: "start",
+              }] : []),
               { kind: "message", id: "tell", from: "p1", to: "p3", line: "async", text: "tell" },
               { kind: "message", id: "ask", from: "p1", to: "p2", line: "sync", text: "ask" },
             ],
@@ -501,6 +504,23 @@ describe("layoutSequence", () => {
     expect(calleeBars(layout).map(({ level }) => level)).toEqual([0, 0]);
     expect(first!.rect.y + first!.rect.height).toBeLessThanOrEqual(secondCall.y);
     expect(second!.endMessageId).toBe("done");
+  });
+
+  test.each(["p1", "\u0000turn"])("a returned callee bar clears the divider for caller ID %j", (callerId) => {
+    const doc = documentWith([
+      { kind: "message", id: "call", from: callerId, to: "p2", line: "sync", text: "begin" },
+      { kind: "fragment", id: "result", op: "alt", operands: ["ok", "cancel"].map((guard) => ({
+        guard,
+        items: [{ kind: "message", id: guard, from: "p2", to: callerId, line: "return", text: guard }],
+      })) },
+    ]);
+    doc.participants = participants.map((p) => p.id === "p1" ? { ...p, id: callerId } : p);
+    expect(validateSequenceDocument(doc).errors).toEqual([]);
+    const layout = layoutSequence(doc);
+    const divider = layout.fragments[0]!.dividerYs[0]!;
+    const pieces = layout.activations.filter(({ participantId }) => participantId === "p2");
+    expect(pieces.filter(({ rect }) => rect.y < divider && rect.y + rect.height > divider)).toHaveLength(0);
+    expect(pieces).toHaveLength(2);
   });
 
   test("a bar returned inside alt operands shows one piece per operand, never crossing a divider", () => {
@@ -1284,7 +1304,22 @@ describe("layoutSequence", () => {
     expect(fragment.outer.y + fragment.outer.height - last.y2).toBe(SEQUENCE_LAYOUT.FRAG_INNER_PAD);
   });
 
-  test("a frame edge keeps BAR_EDGE_GAP below a sync call's short bar", () => {
+  test.each([40, 80])("a caller turn ending on a send clears the frame at row gap %i", (rowGap) => {
+    const layout = layoutSequence(documentWith([{
+      kind: "fragment", id: "guard", op: "opt",
+      operands: [{ guard: "ready", items: [
+        { kind: "message", id: "request", from: "p1", to: "p2", line: "sync", text: "request" },
+        { kind: "message", id: "reply", from: "p2", to: "p1", line: "return", text: "reply" },
+        { kind: "message", id: "notify", from: "p1", to: "p3", line: "async", text: "notify" },
+      ] }],
+    }], { surface: { rowGap } }));
+    const caller = layout.activations.find(({ participantId }) => participantId === "p1")!.rect;
+    const frame = layout.fragments[0]!.outer;
+
+    expect(frame.y + frame.height - (caller.y + caller.height)).toBeGreaterThanOrEqual(SEQUENCE_LAYOUT.BAR_EDGE_GAP);
+  });
+
+  test.each(["async", "return"] as const)("frame edges clear short bars and the last %s message", (line) => {
     const layout = layoutSequence(documentWith([
       { kind: "message", id: "call", from: "p1", to: "p2", line: "sync", text: "call" },
       {
@@ -1297,7 +1332,7 @@ describe("layoutSequence", () => {
         ],
       },
       { kind: "note", id: "n2", anchor: "p1", side: "over", text: "after" },
-      { kind: "fragment", id: "f2", op: "opt", operands: [{ guard: "b", items: [{ kind: "message", id: "last", from: "p1", to: "p2", line: "async", text: "last" }] }] },
+      { kind: "fragment", id: "f2", op: "opt", operands: [{ guard: "b", items: [{ kind: "message", id: "last", from: "p1", to: "p2", line, text: "last" }] }] },
     ]));
     const frame = (id: string) => layout.fragments.find((fragment) => fragment.id === id)!;
     const bar = (startMessageId: string) => layout.activations.find((activation) => activation.participantId === "p2" && activation.startMessageId === startMessageId)!.rect;
@@ -1307,8 +1342,14 @@ describe("layoutSequence", () => {
     expect(frame("f1").outer.y - barBottom("call")).toBe(SEQUENCE_LAYOUT.BAR_EDGE_GAP);
     // The same gap sits between an operand's last short bar and the divider.
     expect(frame("f1").dividerYs[0]! - barBottom("inner")).toBe(SEQUENCE_LAYOUT.BAR_EDGE_GAP);
-    // A return leaves no bar below its arrow: that edge keeps the inner pad from the arrow, as before.
-    expect(frame("f2").outer.y + frame("f2").outer.height - layout.messages.find(({ id }) => id === "last")!.y2).toBe(SEQUENCE_LAYOUT.FRAG_INNER_PAD);
+    const bottom = frame("f2").outer.y + frame("f2").outer.height;
+    if (line === "return") {
+      const reply = layout.messages.find(({ id }) => id === "last")!;
+      expect(bottom - reply.y2).toBe(SEQUENCE_LAYOUT.FRAG_INNER_PAD);
+    } else {
+      const caller = layout.activations.find((bar) => bar.participantId === "p1" && bar.endMessageId === "last")!;
+      expect(bottom - (caller.rect.y + caller.rect.height)).toBe(SEQUENCE_LAYOUT.BAR_EDGE_GAP);
+    }
   });
 
   test("a frame edge or divider keeps NOTE_EDGE_GAP below a note box", () => {

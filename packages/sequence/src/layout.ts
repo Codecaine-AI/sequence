@@ -291,7 +291,7 @@ interface LayoutScope {
 
 interface MutableActivation {
   participantId: string;
-  callerId: string;
+  callerId?: string;
   level: number;
   rect: SeqRect;
   startMessageId: string;
@@ -331,9 +331,6 @@ interface CallerTurn {
   participantId: string;
   endIds: ReadonlySet<string>;
 }
-
-/** The callerId of a caller-side bar. No return matches it. */
-const TURN_CALLER = "\u0000turn";
 
 /** The frame operands that enclose a row, outermost first. */
 type RowPath = readonly { frame: string; operand: number }[];
@@ -510,7 +507,8 @@ export function layoutSequence(
   // An over note on an active bar moves beside the bar, which needs a
   // note's width of room; which notes do comes out of a pass too.
   if (
-    pass.dockingExcess.size > 0
+    pass.turnEndSends.size > 0
+    || pass.dockingExcess.size > 0
     || pass.notesBesideBars.size > 0
     || (pass.activationDepth.size > 0 && pass.layout.notes.length > 0)
   ) {
@@ -518,6 +516,7 @@ export function layoutSequence(
       ...hints,
       activationDepth: pass.activationDepth,
       dockingExcess: pass.dockingExcess,
+      turnEndSends: pass.turnEndSends,
       notesBesideBars: pass.notesBesideBars,
     };
     pass = computeLayout(doc, metrics, hints);
@@ -530,6 +529,8 @@ export function layoutSequence(
 
 /** Results of an earlier pass that a later pass lays out around. */
 interface LayoutHints {
+  /** Async sends whose caller bar fills the row band to its bottom. */
+  turnEndSends: ReadonlySet<string>;
   titleLineCount: number;
   /** Deepest activation level per participant id, where deeper than 0. */
   activationDepth: ReadonlyMap<string, number>;
@@ -543,6 +544,7 @@ interface LayoutHints {
 }
 
 const NO_HINTS: LayoutHints = {
+  turnEndSends: new Set(),
   titleLineCount: 1,
   activationDepth: new Map(),
   dockingExcess: new Map(),
@@ -556,7 +558,7 @@ interface LayoutPass extends Omit<LayoutHints, "titleLineCount"> {
 function computeLayout(
   doc: SequenceDocument,
   metrics: ResolvedSequenceTextMetrics,
-  { titleLineCount, activationDepth, dockingExcess, notesBesideBars }: LayoutHints,
+  { titleLineCount, activationDepth, dockingExcess, notesBesideBars, turnEndSends }: LayoutHints,
 ): LayoutPass {
   const rawScale = doc.style.scale;
   const scale = typeof rawScale === "number" && Number.isFinite(rawScale) && rawScale > 0
@@ -901,18 +903,21 @@ function computeLayout(
    */
   const bandBlank = (item: SequenceItem | undefined): number =>
     item?.kind === "fragment" ? 0 : item?.kind === "note" ? noteBottomMargin : rowHeight / 2;
+  const asyncSendersAtEdges = new Map<string, string>();
   /**
    * How far a frame edge or divider sits from the content of the row next
-   * to it. A sync call leaves a bar that fills its band, so the edge keeps
+   * to it. A full-band bar on a sync call or a final send keeps
    * BAR_EDGE_GAP below the band. A note box keeps NOTE_EDGE_GAP. Any other
    * row keeps `pad` from its arrow, or from a nested frame's edge.
    */
-  const edgeGap = (item: SequenceItem | undefined, pad: number): number =>
-    item?.kind === "message" && item.line === "sync"
+  const edgeGap = (item: SequenceItem | undefined, pad: number): number => {
+    if (item?.kind === "note") return unit(SEQUENCE_LAYOUT.NOTE_EDGE_GAP);
+    if (item?.kind !== "message") return pad;
+    if (item.line === "async") asyncSendersAtEdges.set(item.id, item.from);
+    return item.line === "sync" || turnEndSends.has(item.id)
       ? rowHeight / 2 + unit(SEQUENCE_LAYOUT.BAR_EDGE_GAP)
-      : item?.kind === "note"
-        ? unit(SEQUENCE_LAYOUT.NOTE_EDGE_GAP)
-        : pad;
+      : pad;
+  };
   /** Space a frame edge or divider adds below an operand's last row. */
   const closingPad = (items: SequenceItem[]): number => {
     const last = items[items.length - 1];
@@ -1404,6 +1409,7 @@ function computeLayout(
   const walkScope = (
     scope: LayoutScope,
     inherited: MutableActivation[],
+    prefixOnly: readonly MutableActivation[] = [],
   ): Map<MutableActivation, ActivationClosure> => {
     const local: MutableActivation[] = [];
     const inheritedClosures = new Map<MutableActivation, ActivationClosure>();
@@ -1418,6 +1424,13 @@ function computeLayout(
       }
     };
     for (const [eventIndex, event] of scope.events.entries()) {
+      // A cut bar without a return here covers only the operand's initial
+      // run of involved messages, the same piece drawn by involvedRowsEnd.
+      for (const bar of prefixOnly) {
+        if (event.type === "fragment" || (event.row.from !== bar.participantId && event.row.to !== bar.participantId)) {
+          closedHere.add(bar);
+        }
+      }
       if (event.type === "fragment") {
         closeShortBars(() => false);
         // Each operand starts from the same activation state. Its returns are
@@ -1430,14 +1443,12 @@ function computeLayout(
         // their own. A caller's turn runs whole through the frame instead,
         // to its last step in any operand: the caller is active throughout.
         const cut = visible.filter((activation) =>
-          activation.callerId !== TURN_CALLER
+          activation.callerId !== undefined
           && event.operands.some((operand) => returns(operand, activation)));
-        const perOperand = event.operands.map((operand) => walkScope(
-          operand,
-          visible.filter((activation) => !cut.includes(activation)
-            || returns(operand, activation)
-            || involvedRowsEnd(operand, activation.participantId) !== undefined),
-        ));
+        const perOperand = event.operands.map((operand) => {
+          const prefixOnly = cut.filter((activation) => !returns(operand, activation));
+          return walkScope(operand, visible, prefixOnly);
+        });
         const mergedClosures = new Map<MutableActivation, ActivationClosure>();
         for (const closures of perOperand) {
           for (const [activation, closure] of closures) {
@@ -1495,7 +1506,6 @@ function computeLayout(
         const center = participantX(turn.participantId) + level * activationOffset;
         const activation: MutableActivation = {
           participantId: turn.participantId,
-          callerId: TURN_CALLER,
           level,
           rect: { x: center - activationWidth / 2, y: row.y, width: activationWidth, height: -1 },
           startMessageId: row.id,
@@ -1585,7 +1595,8 @@ function computeLayout(
         // A turn that ends on its own send covers that row's band, like the
         // callee's bar for a call with no return; one that ends on a reply
         // ends at that arrow.
-        const endY = row.from === activation.participantId && row.line !== "return" ? rowBandEnd(row) : row.y;
+        const endsOnSend = row.from === activation.participantId && row.line !== "return";
+        const endY = endsOnSend ? rowBandEnd(row) : row.y;
         if (local.includes(activation)) {
           closeActivation(activation, endY, row.id);
         } else {
@@ -1917,5 +1928,12 @@ function computeLayout(
     notes,
     activations,
   };
-  return { layout, activationDepth: deepestLevels, dockingExcess: excessByMessage, notesBesideBars: notesOnBars };
+  // Only the merged turn's actual last send can leave its bar at an edge.
+  const asyncTurnEnds = new Set<string>();
+  for (const bar of bars) {
+    if (bar.endIds && bar.endMessageId !== undefined && asyncSendersAtEdges.get(bar.endMessageId) === bar.participantId) {
+      asyncTurnEnds.add(bar.endMessageId);
+    }
+  }
+  return { layout, activationDepth: deepestLevels, dockingExcess: excessByMessage, notesBesideBars: notesOnBars, turnEndSends: asyncTurnEnds };
 }

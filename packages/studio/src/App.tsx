@@ -45,6 +45,7 @@ function routeFromPath(path: string): Route {
 
 export function App() {
   const [route, setRoute] = useState<Route>({ name: "gallery" });
+  const [creationFailed, setCreationFailed] = useState(false);
   const [draftsVersion, setDraftsVersion] = useState(0);
   const { styleOpen, styleToggleRef, changeStyleOpen, closeStyle } = useStyleInspector();
   // Portal targets in the shell that the editor fills with its own controls.
@@ -63,15 +64,22 @@ export function App() {
 
   useEffect(() => observeDrafts(refreshDrafts), [refreshDrafts]);
 
-  const navigate = useCallback((path: string) => setRoute(routeFromPath(path)), []);
-  const openDraft = useCallback((draftId: string) => setRoute(editorRoute(draftId)), []);
+  const navigate = useCallback((path: string) => {
+    setCreationFailed(false);
+    setRoute(routeFromPath(path));
+  }, []);
+  const openDraft = useCallback((draftId: string) => {
+    setCreationFailed(false);
+    setRoute(editorRoute(draftId));
+  }, []);
 
   const seedDraft = useCallback(
     (source: SequenceDocument, title: string) => {
       const document = cloneSequenceDocument(source);
       document.id = nextDraftId(listDrafts());
       const created = createDraft(document, title);
-      openDraft(created.id);
+      if (created) openDraft(created.id);
+      else setCreationFailed(true);
     },
     [openDraft],
   );
@@ -155,6 +163,9 @@ export function App() {
             : undefined
         }
       >
+        {creationFailed && (
+          <p role="alert">Could not create the draft. Check browser storage or free up space, then try again.</p>
+        )}
         {route.name === "editor" ? (
           <EditorPage
             key={JSON.stringify([route.draftId, route.generation])}

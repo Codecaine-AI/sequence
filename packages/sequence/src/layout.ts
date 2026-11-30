@@ -291,7 +291,7 @@ interface LayoutScope {
 
 interface MutableActivation {
   participantId: string;
-  callerId: string;
+  callerId?: string;
   level: number;
   rect: SeqRect;
   startMessageId: string;
@@ -331,9 +331,6 @@ interface CallerTurn {
   participantId: string;
   endIds: ReadonlySet<string>;
 }
-
-/** The callerId of a caller-side bar. No return matches it. */
-const TURN_CALLER = "\u0000turn";
 
 /** The frame operands that enclose a row, outermost first. */
 type RowPath = readonly { frame: string; operand: number }[];
@@ -1430,7 +1427,7 @@ function computeLayout(
         // their own. A caller's turn runs whole through the frame instead,
         // to its last step in any operand: the caller is active throughout.
         const cut = visible.filter((activation) =>
-          activation.callerId !== TURN_CALLER
+          activation.callerId !== undefined
           && event.operands.some((operand) => returns(operand, activation)));
         const perOperand = event.operands.map((operand) => walkScope(
           operand,
@@ -1495,7 +1492,6 @@ function computeLayout(
         const center = participantX(turn.participantId) + level * activationOffset;
         const activation: MutableActivation = {
           participantId: turn.participantId,
-          callerId: TURN_CALLER,
           level,
           rect: { x: center - activationWidth / 2, y: row.y, width: activationWidth, height: -1 },
           startMessageId: row.id,

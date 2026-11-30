@@ -16,7 +16,13 @@ export { WRITING_GUIDE } from "./writing-guide";
 const INDENT = "  ";
 const SAFE_VALUE = /^[A-Za-z0-9_()-]*$/;
 const PARTICIPANT_KINDS = new Set(["actor", "participant"] as const);
-const FRAGMENT_OPS = new Set(["alt", "opt", "loop"] as const);
+const FRAGMENT_OPS = ["alt", "opt", "loop"] as const;
+const RETURN_ARROW = "-->";
+const MESSAGE_ARROWS = [
+  { line: "return", token: RETURN_ARROW },
+  { line: "async", token: "->" },
+  { line: "sync", token: ">" },
+] as const satisfies readonly { line: MessageLine; token: string }[];
 const NOTE_SIDES = new Set(["over", "left", "right"] as const);
 
 export interface SequenceProgramError {
@@ -251,25 +257,21 @@ function parseMessage(line: SourceLine, state: ParseState): SequenceMessage {
   const cursor: Cursor = { source: line.content, offset: 0, line: line.line };
   const fromNumber = readPositiveInteger(cursor, "message sender");
   skipSpaces(cursor);
-  let arrow: "-->" | "->" | ">";
-  if (cursor.source.startsWith("-->", cursor.offset)) arrow = "-->";
-  else if (cursor.source.startsWith("->", cursor.offset)) arrow = "->";
-  else if (cursor.source.startsWith(">", cursor.offset)) arrow = ">";
-  else fail(line.line, "expected a message arrow (`>`, `->`, or `-->`).");
-  cursor.offset += arrow.length;
+  const arrow = MESSAGE_ARROWS.find(({ token }) => cursor.source.startsWith(token, cursor.offset));
+  if (!arrow) fail(line.line, "expected a message arrow (`>`, `->`, or `-->`).");
+  cursor.offset += arrow.token.length;
   const toNumber = readPositiveInteger(cursor, "message recipient");
   expectKey(cursor, "text");
   const text = readValue(cursor);
   assertEnd(cursor);
   const from = participantReference(fromNumber, line.line, state);
   const to = participantReference(toNumber, line.line, state);
-  const lineKind: MessageLine = arrow === ">" ? "sync" : arrow === "->" ? "async" : "return";
   const message: SequenceMessage = {
     kind: "message",
     id: `m${state.nextMessage}`,
     from,
     to,
-    line: lineKind,
+    line: arrow.line,
     text,
   };
   state.nextMessage += 1;
@@ -372,10 +374,10 @@ function parseItems(
       continue;
     }
 
-    const op = (["alt", "opt", "loop"] as const).find(
+    const op = FRAGMENT_OPS.find(
       (candidate) => line.content === candidate || line.content.startsWith(`${candidate} `),
     );
-    if (op && FRAGMENT_OPS.has(op)) {
+    if (op) {
       let guard: string;
       try {
         guard = parseFragmentHeader(line, op);
@@ -522,7 +524,7 @@ function serializeItems(
   const prefix = INDENT.repeat(depth);
   for (const item of items) {
     if (item.kind === "message") {
-      const arrow = item.line === "sync" ? ">" : item.line === "async" ? "->" : "-->";
+      const arrow = MESSAGE_ARROWS.find(({ line }) => line === item.line)?.token ?? RETURN_ARROW;
       lines.push(`${prefix}${reference(numbers, item.from)} ${arrow} ${reference(numbers, item.to)} text=${valueToken(item.text)}`);
       continue;
     }

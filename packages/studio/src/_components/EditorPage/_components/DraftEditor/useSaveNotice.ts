@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export function useSaveNotice(): {
   saveNotice: "idle" | "saved";
   brieflyShowSaved: () => void;
+  clearNotice: () => void;
 } {
   const [saveNotice, setSaveNotice] = useState<"idle" | "saved">("idle");
   const noticeTimerRef = useRef<number | null>(null);
@@ -27,5 +28,6 @@ export function useSaveNotice(): {
     };
   }, []);
 
-  return { saveNotice, brieflyShowSaved };
+  const clearNotice = useCallback(() => setSaveNotice("idle"), []);
+  return { saveNotice, brieflyShowSaved, clearNotice };
 }

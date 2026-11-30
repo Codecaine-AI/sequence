@@ -42,7 +42,7 @@ export function DraftEditor({
   onDraftsChanged,
   onCloseStyle,
 }: DraftEditorProps) {
-  const { saveNotice, brieflyShowSaved } = useSaveNotice();
+  const { saveNotice, brieflyShowSaved, clearNotice } = useSaveNotice();
   const [doc, setDoc] = useState<SequenceDocument>(() =>
     cloneSequenceDocument(draft.document),
   );
@@ -54,16 +54,20 @@ export function DraftEditor({
    * the draft store and flash the save notice.
    */
   const replaceDocument = useCallback(
-    (nextDocument: SequenceDocument) => {
+    (nextDocument: SequenceDocument, leaving = false) => {
       docRef.current = nextDocument;
-      setDoc(nextDocument);
+      if (!leaving) setDoc(nextDocument);
       const snapshot = JSON.stringify(nextDocument);
       if (snapshot === savedSnapshotRef.current) return;
-      saveDraft(nextDocument);
+      if (!saveDraft(draft, nextDocument)) {
+        if (!leaving) clearNotice();
+        return;
+      }
       savedSnapshotRef.current = snapshot;
-      brieflyShowSaved();
+      if (leaving) onDraftsChanged();
+      else brieflyShowSaved();
     },
-    [brieflyShowSaved],
+    [draft, brieflyShowSaved, clearNotice, onDraftsChanged],
   );
 
   const { program, setProgram, errors, parseState, formatProgram } = useProgram(
@@ -106,8 +110,8 @@ export function DraftEditor({
       {slots.title
         ? createPortal(
             <TitleInput
-              draftId={draft.id}
-              initialTitle={draft.title}
+              draft={draft}
+              onSaveFailed={clearNotice}
               onRenamed={handleRenamed}
             />,
             slots.title,

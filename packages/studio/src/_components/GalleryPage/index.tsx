@@ -28,13 +28,13 @@ export function GalleryPage({
   const renameDraftCard = (draft: StudioDraft) => {
     const requested = window.prompt("Rename draft", draft.title)?.trim();
     if (!requested || requested === draft.title) return;
-    renameDraft(draft.id, requested);
+    renameDraft(draft, requested);
     onDraftsChanged();
   };
 
   const deleteDraftCard = (draft: StudioDraft) => {
     if (!window.confirm(`Delete "${draft.title}"?`)) return;
-    deleteDraft(draft.id);
+    deleteDraft(draft);
     onDraftsChanged();
   };
 

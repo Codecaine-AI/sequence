@@ -8,7 +8,7 @@
     "packages/*"
   ],
   "scripts": {
-    "test": "bun test packages/sequence/src packages/climb/src",
+    "test": "bun test packages/sequence/src packages/climb/src packages/studio/tests",
     "typecheck": "bun run typecheck:sequence && bun run typecheck:studio && bun run typecheck:climb",
     "typecheck:sequence": "bunx --bun tsc -p packages/sequence/tsconfig.json --noEmit",
     "typecheck:studio": "bunx --bun tsc -p packages/studio/tsconfig.json --noEmit",

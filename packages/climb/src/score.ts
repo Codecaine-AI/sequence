@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 
-import { readRound } from "./round.ts";
+import { readRoundIfPresent } from "./round.ts";
 import { parseJudgeScore, SCORE_CATEGORIES, type JudgeScore, type ScoreCategory } from "./score-schema.ts";
 
 /**
@@ -224,17 +224,15 @@ async function roundDrawDirs(dir: string): Promise<string[]> {
  */
 export async function loadScoreRound({ spec, judges }: { spec: string; judges: readonly string[] }): Promise<ScoreRound> {
   const parts = spec.split(",").map((part) => resolve(part.trim())).filter((part) => part.length > 0);
-  if (parts.length === 1) {
-    const drawDirs = await roundDrawDirs(parts[0]!);
-    if (drawDirs.length > 0) {
-      const draws = await Promise.all(drawDirs.map((dir) => loadDraw({ dir, judges })));
-      return { label: basename(parts[0]!), draws: draws.map((draw, index) => ({ ...draw, label: basename(dirname(drawDirs[index]!)) })) };
-    }
-  }
-  const real = await Promise.all(parts.map((part) => realpath(part).catch(() => part)));
+  const discovered = parts.length === 1 ? await roundDrawDirs(parts[0]!) : [];
+  const dirs = discovered.length > 0 ? discovered : parts;
+  const real = await Promise.all(dirs.map((dir) => realpath(dir).catch(() => dir)));
   const repeated = real.find((path, index) => real.indexOf(path) !== index);
   if (repeated !== undefined) throw new Error(`--scores names ${repeated} more than once: each draw must be its own folder`);
-  const draws = await Promise.all(parts.map((dir) => loadDraw({ dir, judges })));
+  const draws = await Promise.all(dirs.map((dir) => loadDraw({ dir, judges })));
+  if (discovered.length > 0) {
+    return { label: basename(parts[0]!), draws: draws.map((draw) => ({ ...draw, label: basename(dirname(draw.dir)) })) };
+  }
   return { label: draws.map((draw) => draw.label).join(" + "), draws };
 }
 
@@ -292,10 +290,10 @@ export function renderTable({
  */
 async function setBriefs({ briefsDir, round }: { briefsDir: string | undefined; round: ScoreRound }): Promise<string[]> {
   if (briefsDir === undefined) {
-    const setUp = await Promise.all(round.draws.map((draw) => readRound(dirname(draw.dir)).then(
-      (drawRound) => drawRound.briefs.map((brief) => brief.slug),
-      () => [],
-    )));
+    const setUp = await Promise.all(round.draws.map(async (draw) => {
+      const manifest = await readRoundIfPresent(dirname(draw.dir));
+      return manifest?.briefs.map((brief) => brief.slug) ?? [];
+    }));
     return [...new Set([...setUp.flat(), ...round.draws.flatMap((draw) => draw.scores.map((score) => score.brief))])].sort();
   }
   const entries = await readdir(resolve(briefsDir), { withFileTypes: true });

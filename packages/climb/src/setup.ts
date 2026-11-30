@@ -1,13 +1,10 @@
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, lstat, mkdir, readdir, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 
 import { WRITING_GUIDE } from "../../sequence/src/language/index.ts";
 import { REPO_ROOT, runPaths } from "./paths.ts";
-import { writeRound, type Round, type RoundBrief } from "./round.ts";
-
-/** A brief slug doubles as a docs folder name and a sidecar file name. */
-const SLUG = /^[a-z0-9][a-z0-9-]*$/;
+import { BRIEF_SLUG, readRoundIfPresent, writeRound, type Round, type RoundBrief } from "./round.ts";
 
 async function git(args: string[]): Promise<string> {
   const proc = Bun.spawn(["git", "-C", REPO_ROOT, ...args], { stdout: "pipe", stderr: "pipe" });
@@ -36,6 +33,28 @@ function pageDocument({ slug, blockId, src }: { slug: string; blockId: string; s
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
+// Files produced in a brief folder by setup, draw, and render.
+const briefOutputs = new Set(["brief.md", "prompt.md", "transcript.jsonl", "draw.stderr.log", "draw.json",
+  "program.txt", "diagram.svg", "diagram.png", "metrics.json"]);
+
+async function clearBriefOutputs(dir: string): Promise<void> {
+  let entry;
+  try {
+    entry = await lstat(dir);
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return;
+    throw error;
+  }
+  if (entry.isSymbolicLink()) {
+    await rm(dir);
+    return;
+  }
+  const files = await readdir(dir, { withFileTypes: true });
+  const outputs = files.filter((file) => !file.isDirectory() && briefOutputs.has(file.name));
+  for (const file of outputs) await rm(join(dir, file.name));
+  if (outputs.length === files.length) await rmdir(dir);
+}
+
 export async function runSetup({ briefsDir, runDir }: { briefsDir: string; runDir: string }): Promise<Round> {
   const briefsRoot = resolve(briefsDir);
   const paths = runPaths(runDir);
@@ -46,15 +65,17 @@ export async function runSetup({ briefsDir, runDir }: { briefsDir: string; runDi
   const briefs: string[] = [];
   for (const slug of slugs) {
     if (!(await stat(join(briefsRoot, slug, "brief.md")).catch(() => undefined))?.isFile()) continue;
-    if (!SLUG.test(slug)) throw new Error(`Brief folder ${slug} must match ${SLUG}`);
+    if (!BRIEF_SLUG.test(slug)) throw new Error(`Brief folder ${slug} must match ${BRIEF_SLUG}`);
     briefs.push(slug);
   }
   if (briefs.length === 0) throw new Error(`No <slug>/brief.md folders in ${briefsRoot}`);
 
   // A round starts from a clean scratch project; transcripts and renders of an older round go with it.
+  const previous = await readRoundIfPresent(paths.root);
+  const outputSlugs = new Set([...briefs, ...(previous?.briefs.map((brief) => brief.slug) ?? [])]);
   await rm(paths.project, { recursive: true, force: true });
   await rm(paths.draw, { recursive: true, force: true });
-  for (const slug of briefs) await rm(paths.brief(slug), { recursive: true, force: true });
+  for (const slug of outputSlugs) await clearBriefOutputs(paths.brief(slug));
   await mkdir(paths.docs, { recursive: true });
   await writeFile(join(paths.project, "codecaine.docs.json"), json({ name: "Climb scratch", kind: "scratch", docsRoot: "docs", products: ["docs"] }));
 

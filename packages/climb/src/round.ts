@@ -25,16 +25,28 @@ export interface Round {
   briefs: RoundBrief[];
 }
 
-export async function readRound(runDir: string): Promise<Round> {
+export const BRIEF_SLUG = /^[a-z0-9][a-z0-9-]*$/;
+
+export async function readRoundIfPresent(runDir: string): Promise<Round | undefined> {
   const path = runPaths(runDir).round;
   let text: string;
   try {
     text = await readFile(path, "utf8");
-  } catch {
-    throw new Error(`No round at ${path}. Run climb setup first.`);
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
+    throw error;
   }
   const round = JSON.parse(text) as Round;
-  if (round.version !== 1 || !Array.isArray(round.briefs)) throw new Error(`Unsupported round file: ${path}`);
+  if (round?.version !== 1 || !Array.isArray(round.briefs) || round.briefs.length === 0 ||
+      round.briefs.some((brief) => typeof brief?.slug !== "string" || !BRIEF_SLUG.test(brief.slug))) {
+    throw new Error(`Unsupported round file: ${path}`);
+  }
+  return round;
+}
+
+export async function readRound(runDir: string): Promise<Round> {
+  const round = await readRoundIfPresent(runDir);
+  if (!round) throw new Error(`No round at ${runPaths(runDir).round}. Run climb setup first.`);
   return round;
 }
 

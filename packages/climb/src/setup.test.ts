@@ -13,9 +13,16 @@ test("reusing a run removes the render of a retired brief", async () => {
     await writeFile(join(root, slug, slug, "brief.md"), slug);
   }
 
+  const note = join(runDir, "notes", "diagram.png");
+  await mkdir(join(runDir, "notes"), { recursive: true });
+  await writeFile(note, "unrelated");
   await runSetup({ briefsDir: join(root, "first"), runDir });
   const oldRender = join(runDir, "first", "diagram.png");
+  const oldNote = join(runDir, "first", "notes.md");
+  await writeFile(oldNote, "keep");
   await writeFile(oldRender, "synthetic render");
   await runSetup({ briefsDir: join(root, "second"), runDir });
+  expect(await Bun.file(oldNote).text()).toBe("keep");
+  expect(await Bun.file(note).text()).toBe("unrelated");
   expect(await Bun.file(oldRender).exists()).toBe(false);
 });

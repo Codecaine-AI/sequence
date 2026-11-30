@@ -131,8 +131,10 @@ export async function runJudge({ runDir, judges, out, concurrency, only }: { run
     while (next < jobs.length) {
       const job = jobs[next++]!;
       const started = Date.now();
-      let result = await judgeOnce({ ...job, runDir, out });
-      if (typeof result === "string") result = await judgeOnce({ ...job, runDir, out });
+      const attempt = () => judgeOnce({ ...job, runDir, out }).catch((error: unknown) =>
+        error instanceof Error ? error.message : String(error));
+      let result = await attempt();
+      if (typeof result === "string") result = await attempt();
       const seconds = Math.round((Date.now() - started) / 1000);
       if (typeof result === "string") {
         results.push({ ...job, ok: false, detail: result });

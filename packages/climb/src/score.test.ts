@@ -272,3 +272,18 @@ test("discovered draws sharing one score folder cannot pass the gate", async () 
   await expect(runScore({ rounds: [root], set: "climb", judges: ["j1"], out: join(root, "out") }))
     .rejects.toThrow(/more than once|distinct|duplicate|own folder/i);
 });
+
+test("a truncated setup manifest cannot turn an incomplete draw into a pass", async () => {
+  const root = await mkdtemp(join(tmpdir(), "climb-score-"));
+  const scores = join(root, "scores");
+  const manifest = join(root, "round.json");
+  await mkdir(join(scores, "j1"), { recursive: true });
+  await writeFile(join(scores, "j1/a.json"), JSON.stringify(judgeScore({ judge: "j1", brief: "a", all: 10 })));
+  const complete = JSON.stringify({ version: 1, briefs: [{ slug: "a" }, { slug: "b" }] });
+  await writeFile(manifest, complete);
+  const input = { rounds: [scores], set: "climb", judges: ["j1"], out: join(root, "out"), draws: 1 } satisfies Parameters<typeof runScore>[0];
+  expect((await runScore(input)).gate.pass).toBe(false);
+  await writeFile(manifest, complete.slice(0, -1));
+
+  await expect(runScore(input)).rejects.toThrow();
+});

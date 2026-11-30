@@ -1503,9 +1503,8 @@ function computeLayout(
         }
       }
       for (const turn of callerTurns.get(row.id) ?? []) {
-        const level = [...inherited, ...local].filter(
-          (activation) => activation.participantId === turn.participantId && isOpen(activation, closedHere),
-        ).length;
+        const top = activeFor(turn.participantId, inherited, local, closedHere);
+        const level = top ? top.level + 1 : 0;
         const center = participantX(turn.participantId) + level * activationOffset;
         const activation: MutableActivation = {
           participantId: turn.participantId,
@@ -1535,9 +1534,8 @@ function computeLayout(
           ? activeFor(row.to, inherited, local, closedHere)
           : undefined;
         if (!covering) {
-          const level = [...inherited, ...local].filter(
-            (activation) => activation.participantId === row.to && isOpen(activation, closedHere),
-          ).length;
+          const top = activeFor(row.to, inherited, local, closedHere);
+          const level = top ? top.level + 1 : 0;
           const center = participantX(row.to) + level * activationOffset;
           const activation: MutableActivation = {
             participantId: row.to,

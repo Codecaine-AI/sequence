@@ -507,7 +507,8 @@ export function layoutSequence(
   // An over note on an active bar moves beside the bar, which needs a
   // note's width of room; which notes do comes out of a pass too.
   if (
-    pass.dockingExcess.size > 0
+    pass.turnEndSends.size > 0
+    || pass.dockingExcess.size > 0
     || pass.notesBesideBars.size > 0
     || (pass.activationDepth.size > 0 && pass.layout.notes.length > 0)
   ) {
@@ -515,6 +516,7 @@ export function layoutSequence(
       ...hints,
       activationDepth: pass.activationDepth,
       dockingExcess: pass.dockingExcess,
+      turnEndSends: pass.turnEndSends,
       notesBesideBars: pass.notesBesideBars,
     };
     pass = computeLayout(doc, metrics, hints);
@@ -527,6 +529,8 @@ export function layoutSequence(
 
 /** Results of an earlier pass that a later pass lays out around. */
 interface LayoutHints {
+  /** Async sends whose caller bar fills the row band to its bottom. */
+  turnEndSends: ReadonlySet<string>;
   titleLineCount: number;
   /** Deepest activation level per participant id, where deeper than 0. */
   activationDepth: ReadonlyMap<string, number>;
@@ -540,6 +544,7 @@ interface LayoutHints {
 }
 
 const NO_HINTS: LayoutHints = {
+  turnEndSends: new Set(),
   titleLineCount: 1,
   activationDepth: new Map(),
   dockingExcess: new Map(),
@@ -553,7 +558,7 @@ interface LayoutPass extends Omit<LayoutHints, "titleLineCount"> {
 function computeLayout(
   doc: SequenceDocument,
   metrics: ResolvedSequenceTextMetrics,
-  { titleLineCount, activationDepth, dockingExcess, notesBesideBars }: LayoutHints,
+  { titleLineCount, activationDepth, dockingExcess, notesBesideBars, turnEndSends }: LayoutHints,
 ): LayoutPass {
   const rawScale = doc.style.scale;
   const scale = typeof rawScale === "number" && Number.isFinite(rawScale) && rawScale > 0
@@ -900,12 +905,12 @@ function computeLayout(
     item?.kind === "fragment" ? 0 : item?.kind === "note" ? noteBottomMargin : rowHeight / 2;
   /**
    * How far a frame edge or divider sits from the content of the row next
-   * to it. A sync call leaves a bar that fills its band, so the edge keeps
+   * to it. A full-band bar on a sync call or a final send keeps
    * BAR_EDGE_GAP below the band. A note box keeps NOTE_EDGE_GAP. Any other
    * row keeps `pad` from its arrow, or from a nested frame's edge.
    */
   const edgeGap = (item: SequenceItem | undefined, pad: number): number =>
-    item?.kind === "message" && item.line === "sync"
+    item?.kind === "message" && (item.line === "sync" || turnEndSends.has(item.id))
       ? rowHeight / 2 + unit(SEQUENCE_LAYOUT.BAR_EDGE_GAP)
       : item?.kind === "note"
         ? unit(SEQUENCE_LAYOUT.NOTE_EDGE_GAP)
@@ -1264,6 +1269,7 @@ function computeLayout(
   const contentEnd = documentScope.endY;
 
   const bars: MutableActivation[] = [];
+  const asyncTurnEnds = new Set<string>();
   const activationWidth = unit(activationW);
   const activationOffset = activationStep(activationWidth);
   /** Air between a bar that stops for a frame and the frame's top edge. */
@@ -1587,7 +1593,9 @@ function computeLayout(
         // A turn that ends on its own send covers that row's band, like the
         // callee's bar for a call with no return; one that ends on a reply
         // ends at that arrow.
-        const endY = row.from === activation.participantId && row.line !== "return" ? rowBandEnd(row) : row.y;
+        const endsOnSend = row.from === activation.participantId && row.line !== "return";
+        if (endsOnSend && row.line === "async" && fragments.length > 0) asyncTurnEnds.add(row.id);
+        const endY = endsOnSend ? rowBandEnd(row) : row.y;
         if (local.includes(activation)) {
           closeActivation(activation, endY, row.id);
         } else {
@@ -1919,5 +1927,5 @@ function computeLayout(
     notes,
     activations,
   };
-  return { layout, activationDepth: deepestLevels, dockingExcess: excessByMessage, notesBesideBars: notesOnBars };
+  return { layout, activationDepth: deepestLevels, dockingExcess: excessByMessage, notesBesideBars: notesOnBars, turnEndSends: asyncTurnEnds };
 }

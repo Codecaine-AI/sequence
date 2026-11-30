@@ -330,7 +330,7 @@ export function sequenceSvgStyleAttribute(document: SequenceDocument): string {
     .join("; ");
 }
 
-export function wrapSequenceSvg(
+function wrapSequenceSvg(
   document: SequenceDocument,
   layout: SequenceLayout,
   contents: string,

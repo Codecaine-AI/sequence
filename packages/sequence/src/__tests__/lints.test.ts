@@ -3,10 +3,10 @@ import { expect, test } from "bun:test";
 import { lintSequence } from "../lints";
 import type { SequenceDocument, SequenceItem } from "../schema";
 
-const documentWith = (items: SequenceItem[]): SequenceDocument => ({
+const documentWith = (items: SequenceItem[], ids = ["p1", "p2", "p3", "p4"]): SequenceDocument => ({
   version: 1,
   id: "lint-test",
-  participants: ["a", "b", "c", "d"].map((name, index) => ({ id: `p${index + 1}`, name, kind: "participant" as const })),
+  participants: ids.map((id, index) => ({ id, name: ["a", "b", "c", "d"][index]!, kind: "participant" as const })),
   items,
   style: {},
 });
@@ -106,4 +106,14 @@ test("leftward-call stays quiet when a call goes back to the first caller", () =
   ]));
 
   expect(results.filter(({ rule }) => rule === "leftward-call")).toEqual([]);
+});
+
+test("leftward-call reports distinct pairs with greater-than signs in their IDs", () => {
+  const results = lintSequence(documentWith([
+    { kind: "message", id: "build", from: "a>b", to: "c", line: "sync", text: "build" },
+    { kind: "message", id: "save", from: "a", to: "b>c", line: "sync", text: "save" },
+  ], ["c", "a>b", "b>c", "a"]));
+
+  const leftward = results.filter(({ rule }) => rule === "leftward-call");
+  expect(leftward.map(({ target }) => target).sort()).toEqual(["build", "save"]);
 });

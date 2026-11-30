@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { WRITING_GUIDE } from "../language";
+import { renderDocPage, WRITING_GUIDE } from "../language";
 import { renderWritingGuide } from "../language/write-writing-guide";
 
 describe("WRITING_GUIDE", () => {
@@ -15,4 +15,21 @@ describe("WRITING_GUIDE", () => {
     expect(WRITING_GUIDE).toContain("| `->` | async | solid line, open arrowhead |");
     expect(WRITING_GUIDE).toContain("1. **The JSON `SequenceDocument` is the single source of truth.**");
   });
+});
+
+test("rejects an unknown text attribute in a code block", () => {
+  expect(() => renderDocPage({
+    title: "Example",
+    root: "page",
+    blocks: {
+      page: { id: "page", type: "page", props: {}, children: ["example"] },
+      example: {
+        id: "example",
+        type: "code",
+        props: {},
+        children: [],
+        text: [{ insert: "hello", attributes: { highlight: true } }],
+      },
+    },
+  })).toThrow(/highlight/);
 });

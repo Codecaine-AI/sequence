@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { measureWidth } from "@codecaine-ai/text-measure";
+import { parseSequenceProgram } from "../language";
 
 import {
   LABEL_BOX_PAD,
@@ -1340,6 +1341,31 @@ describe("layoutSequence", () => {
 
     expect(barBottom).toBe(send.y2 + rowGap / 2);
     expect(frame.y + frame.height - barBottom).toBe(SEQUENCE_LAYOUT.BAR_EDGE_GAP);
+  });
+
+  test.each([
+    [40, 3],
+    [80, 3],
+    [80, 2],
+  ] as const)("a return without a matching call clears the callee bar at row gap %i when returning to %i", (rowGap, to) => {
+    const result = parseSequenceProgram(`participant 1 text=caller
+participant 2 text=service
+participant 3 text=store
+seq
+  opt guard=ready
+    1 > 2 text=request
+    2 --> ${to} text=reply`);
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    const document = { ...result.document, style: { surface: { rowGap } } };
+    expect(validateSequenceDocument(document).ok).toBe(true);
+
+    const layout = layoutSequence(document);
+    const { rect } = layout.activations.find(({ participantId }) => participantId === "p2")!;
+    const frame = layout.fragments[0]!.outer;
+    const barBottom = rect.y + rect.height;
+
+    expect(barBottom).toBe(layout.messages[1]!.y2 + rowGap / 2);
+    expect(frame.y + frame.height - barBottom).toBe(12);
   });
 
   test.each(["async", "return"] as const)("frame edges clear short bars and the last %s message", (line) => {

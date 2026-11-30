@@ -1,4 +1,5 @@
 import { useLayoutEffect, type RefObject } from "react";
+import { INSPECTOR_ID } from "../AppShell/constants";
 
 export type StyleToggleProps = {
   /** The button's element: closing the inspector returns focus to it. */
@@ -31,7 +32,7 @@ export function StyleToggle({ toggleRef, open, onOpen, onClose }: StyleTogglePro
       type="button"
       className="ds-shell-button"
       aria-expanded={open}
-      aria-controls="ds-inspector"
+      aria-controls={INSPECTOR_ID}
       // Closing goes through onClose, which also moves focus here: a mouse
       // click does not focus a button in Safari, so focus could stay on a rail
       // control inside the hidden panel.

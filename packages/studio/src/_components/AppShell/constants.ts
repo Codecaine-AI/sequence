@@ -5,3 +5,5 @@
  * be used in media queries. 800px mirrors the budget app.
  */
 export const NARROW_VIEWPORT_QUERY = '(max-width: 800px)';
+
+export const INSPECTOR_ID = 'ds-inspector';

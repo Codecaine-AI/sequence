@@ -99,6 +99,10 @@ export const SEQUENCE_LAYOUT = {
   SELF_LOOP_W: 40,
 } as const;
 
+/** Inherited base-pixel values for the message and note style controls. */
+export const DEFAULT_MESSAGE_LABEL_GAP = 6;
+export const DEFAULT_NOTE_PADDING = 8;
+
 export interface SeqPoint {
   x: number;
   y: number;
@@ -575,8 +579,8 @@ function computeLayout(
   const headerPadX = styleLength(doc.style.participant?.padding, SEQUENCE_LAYOUT.HEADER_PAD_X);
   const activationW = styleLength(doc.style.activation?.width, SEQUENCE_LAYOUT.ACTIVATION_W);
   const fragPad = styleLength(doc.style.fragment?.padding, SEQUENCE_LAYOUT.FRAG_PAD);
-  const notePad = styleLength(doc.style.note?.padding, 8);
-  const labelGap = styleLength(doc.style.message?.labelGap, 6);
+  const notePad = styleLength(doc.style.note?.padding, DEFAULT_NOTE_PADDING);
+  const labelGap = styleLength(doc.style.message?.labelGap, DEFAULT_MESSAGE_LABEL_GAP);
   // Each font is exactly the one the SVG renderer paints for that text.
   const participantFont = sequenceFont("participant", scale);
   const stereotypeFont = sequenceFont("stereotype", scale);

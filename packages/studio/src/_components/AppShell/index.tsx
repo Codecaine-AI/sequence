@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Inspector } from './_components/Inspector';
 import { Sidebar, type NavSection, type ShellLinkComponent } from './_components/Sidebar';
 import { Topbar } from './_components/Topbar';
+import { INSPECTOR_ID } from './constants';
 import { useSidebarCollapsed } from './useSidebarCollapsed';
 
 export type {
@@ -79,7 +80,7 @@ export function AppShell({
       </div>
       {inspector && (
         <Inspector
-          id="ds-inspector"
+          id={INSPECTOR_ID}
           title={inspector.title}
           open={inspector.open}
           onClose={inspector.onClose}

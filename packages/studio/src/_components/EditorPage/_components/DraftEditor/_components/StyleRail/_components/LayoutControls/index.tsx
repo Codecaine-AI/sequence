@@ -1,4 +1,9 @@
-import { SEQUENCE_LAYOUT, type SequenceStyle } from "@codecaine-ai/sequence";
+import {
+  DEFAULT_MESSAGE_LABEL_GAP,
+  DEFAULT_NOTE_PADDING,
+  SEQUENCE_LAYOUT,
+  type SequenceStyle,
+} from "@codecaine-ai/sequence";
 import { RailSection } from "../RailSection";
 import { SliderRow } from "../SliderRow";
 import type { PatchSequenceStyle } from "../../types";
@@ -90,7 +95,7 @@ export function LayoutControls({ style, onPatch }: LayoutControlsProps) {
         title="Lifelines"
       >
         <SliderRow
-          effective={6}
+          effective={DEFAULT_MESSAGE_LABEL_GAP}
           format={(value) => (value === 0 ? "solid" : px(value))}
           label="Dash"
           max={24}
@@ -162,7 +167,7 @@ export function LayoutControls({ style, onPatch }: LayoutControlsProps) {
         title="Notes"
       >
         <SliderRow
-          effective={8}
+          effective={DEFAULT_NOTE_PADDING}
           format={px}
           label="Padding"
           max={48}

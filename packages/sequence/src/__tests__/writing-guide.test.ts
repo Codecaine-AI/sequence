@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { renderDocPage, WRITING_GUIDE } from "../language";
+import { markdownSection, renderDocPage, WRITING_GUIDE } from "../language";
 import { renderWritingGuide } from "../language/write-writing-guide";
 
 describe("WRITING_GUIDE", () => {
@@ -32,4 +32,10 @@ test("rejects an unknown text attribute in a code block", () => {
       },
     },
   })).toThrow(/highlight/);
+});
+
+test("markdownSection keeps example headings in the section body", () => {
+  const body = ["Before.", "```markdown", "## Example", "```", "After."].join("\n");
+  const markdown = ["## Decisions", body, "## Next", "Outside."].join("\n");
+  expect(markdownSection(markdown, "Decisions")).toBe(body);
 });

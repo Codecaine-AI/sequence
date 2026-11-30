@@ -354,7 +354,7 @@ describe("layoutSequence", () => {
     expect(activation.rect.y).toBe(call.y);
   });
 
-  test("an operand that does not return an outer bar gives its own calls their bars", () => {
+  test.each([false, true])("an operand gives a later call its own bar after an interruption (initial send: %s)", (initialSend) => {
     const layout = layoutSequence(documentWith([
       { kind: "message", id: "call", from: "p1", to: "p2", line: "sync", text: "check" },
       {
@@ -366,6 +366,9 @@ describe("layoutSequence", () => {
           {
             guard: "fresh",
             items: [
+              ...(initialSend ? [{
+                kind: "message" as const, id: "initial", from: "p2", to: "p3", line: "async" as const, text: "start",
+              }] : []),
               { kind: "message", id: "tell", from: "p1", to: "p3", line: "async", text: "tell" },
               { kind: "message", id: "ask", from: "p1", to: "p2", line: "sync", text: "ask" },
             ],

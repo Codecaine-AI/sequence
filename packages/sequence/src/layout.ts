@@ -1365,16 +1365,16 @@ function computeLayout(
   /**
    * In an operand that does not return a bar opened above its frame, the bar
    * shows only over the operand's first rows that its lifeline takes part
-   * in. Undefined when the operand does not open with such a row.
+   * in. Return the last row of that prefix, if there is one.
    */
-  const involvedRowsEnd = (operand: LayoutScope, participantId: string): number | undefined => {
-    let end: number | undefined;
+  const lastInvolvedPrefixRow = (operand: LayoutScope, participantId: string): SequenceMessageLayout | undefined => {
+    let lastRow: SequenceMessageLayout | undefined;
     for (const event of operand.events) {
       if (event.type === "fragment") break;
       if (event.row.from !== participantId && event.row.to !== participantId) break;
-      end = rowBandEnd(event.row);
+      lastRow = event.row;
     }
-    return end === undefined ? undefined : Math.min(end, operand.endY);
+    return lastRow;
   };
 
   /**
@@ -1409,6 +1409,7 @@ function computeLayout(
           && event.row.from === activation.participantId
           && event.row.to === activation.callerId);
 
+  const fullBandRowsAtEdges = new Set<string>();
   const walkScope = (
     scope: LayoutScope,
     inherited: MutableActivation[],
@@ -1428,7 +1429,7 @@ function computeLayout(
     };
     for (const [eventIndex, event] of scope.events.entries()) {
       // A cut bar without a return here covers only the operand's initial
-      // run of involved messages, the same piece drawn by involvedRowsEnd.
+      // run of involved messages, the same piece used for the frame cut.
       for (const bar of prefixOnly) {
         if (event.type === "fragment" || (event.row.from !== bar.participantId && event.row.to !== bar.participantId)) {
           closedHere.add(bar);
@@ -1469,13 +1470,20 @@ function computeLayout(
             top: frameTop,
             bottom: frameTop + event.frame.outer.height,
             pieces: event.operands.map((operand, index) => {
-              const bottom = perOperand[index]!.get(activation)?.endY
-                ?? involvedRowsEnd(operand, activation.participantId)
-                ?? event.operandTops[index]!;
+              const closure = perOperand[index]!.get(activation);
+              const prefixEnd = closure ? undefined : lastInvolvedPrefixRow(operand, activation.participantId);
+              const bandEnd = prefixEnd ? rowBandEnd(prefixEnd) : undefined;
+              const bottom = closure?.endY
+                ?? (bandEnd === undefined ? event.operandTops[index]! : Math.min(bandEnd, operand.endY));
               // The first operand's piece joins the bar above the frame.
               const top = index === 0
                 ? event.operandTops[0]!
                 : firstInvolvedTop(operand, activation.participantId) ?? bottom;
+              // Only a visible prefix that reaches the band bottom needs
+              // the extra clearance. A matching return ends at its arrow.
+              if (prefixEnd && bottom === bandEnd && bottom > top && messagesAtEdges.has(prefixEnd.id)) {
+                fullBandRowsAtEdges.add(prefixEnd.id);
+              }
               return { top: Math.min(top, bottom), bottom };
             }),
           });
@@ -1622,6 +1630,7 @@ function computeLayout(
     .filter((bar) => bar.endMessageId !== undefined)
     .flatMap((bar) => barSegments(bar, barFrameGap).map((segment) => ({ participantId: bar.participantId, ...segment }))));
   bars.length = 0;
+  fullBandRowsAtEdges.clear();
   walkScope(documentScope, []);
 
   // One rect per visible piece of each bar: a bar that ends inside a frame
@@ -1931,7 +1940,6 @@ function computeLayout(
     notes,
     activations,
   };
-  const fullBandRowsAtEdges = new Set<string>();
   for (const bar of bars) {
     const end = bar.endMessageId === undefined ? undefined : messagesAtEdges.get(bar.endMessageId);
     if (bar.endIds && end?.line === "async" && end.from === bar.participantId) {

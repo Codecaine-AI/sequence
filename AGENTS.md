@@ -3,6 +3,8 @@
 ## Test commands
 Run every command from the repo root. This repo sits inside the Codecaine core workspace (`sequence/packages/*` are core workspace members), so install with `bun install` at the core root, not here. Packages resolve dependencies from core's `node_modules`.
 
+Before the first Climb or full test run, run `bun run test:setup` from the Sequence root. Repeat after Playwright upgrades. This installs the matching Chromium headless shell for the render test. Minimal Linux runners also need the Playwright system libraries.
+
 **Tier 1, every change:** `bun run typecheck`, then the focused command for each changed test or its owner: `bun test <file>` from the repo root, for example `bun test packages/sequence/src/__tests__/layout.test.ts`.
 
 **Tier 2, before a PR:** there is no changed-files gate and no CI. Diff base: `origin/main`. Run the full suite of every area the diff touches:

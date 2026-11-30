@@ -1555,26 +1555,17 @@ function computeLayout(
         if (row.selfLoop) row.selfLoop[0] = { x: sourceX, y: row.y1 };
       } else if (row.line === "return") {
         setMessageGeometry(row, inherited, local, closedHere);
-        const candidates = [...inherited, ...local];
-        let match: MutableActivation | undefined;
-        for (let index = candidates.length - 1; index >= 0; index -= 1) {
-          const activation = candidates[index]!;
-          if (
-            isOpen(activation, closedHere)
+        const openMatches = [...inherited, ...local].filter(
+          (activation) => isOpen(activation, closedHere)
             && activation.participantId === row.from
-            && activation.callerId === row.to
-          ) {
-            match = activation;
-            break;
-          }
-        }
+            && activation.callerId === row.to,
+        );
+        const match = openMatches.at(-1);
         const next = scope.events[eventIndex + 1];
         // A run of returns from the callee to its caller all leave the one
         // bar they answer; the last of them ends it. When more than one bar
         // is open between the two, each return closes one, innermost first.
-        const openMatches = candidates.filter((activation) =>
-          isOpen(activation, closedHere) && activation.participantId === row.from && activation.callerId === row.to).length;
-        const runsOn = openMatches <= 1 && next?.type === "message"
+        const runsOn = openMatches.length <= 1 && next?.type === "message"
           && next.row.line === "return" && next.row.from === row.from && next.row.to === row.to;
         if (match && !runsOn) {
           if (local.includes(match)) {

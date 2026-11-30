@@ -54,7 +54,6 @@ export const JudgeScoreSchema = Type.Object(
 );
 
 export type JudgeScore = Static<typeof JudgeScoreSchema>;
-export type Finding = Static<typeof FindingSchema>;
 
 // The category list and the schema's keys must stay the same set.
 type SameKeys<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;

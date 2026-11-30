@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -257,4 +257,18 @@ describe("runScore", () => {
     expect(gate.exemptFloor).toEqual(["a:craft"]);
     await expect(runScore({ ...input, exemptFloor: [{ brief: "zzz", category: "craft" }] })).rejects.toThrow(/brief "zzz" is not in the set \(a, b\)/);
   });
+});
+
+test("discovered draws sharing one score folder cannot pass the gate", async () => {
+  const root = await mkdtemp(join(tmpdir(), "climb-score-"));
+  const scores = join(root, "draw-1/scores");
+  await mkdir(join(scores, "j1"), { recursive: true });
+  await writeFile(join(scores, "j1/a.json"), JSON.stringify(judgeScore({ judge: "j1", brief: "a", all: 10 })));
+  for (const name of ["draw-2", "draw-3"]) {
+    await mkdir(join(root, name));
+    await symlink(scores, join(root, name, "scores"), "dir");
+  }
+
+  await expect(runScore({ rounds: [root], set: "climb", judges: ["j1"], out: join(root, "out") }))
+    .rejects.toThrow(/more than once|distinct|duplicate|own folder/i);
 });

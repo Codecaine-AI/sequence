@@ -34,7 +34,7 @@ export function GalleryPage({
 
   const deleteDraftCard = (draft: StudioDraft) => {
     if (!window.confirm(`Delete "${draft.title}"?`)) return;
-    deleteDraft(draft.id);
+    deleteDraft(draft);
     onDraftsChanged();
   };
 

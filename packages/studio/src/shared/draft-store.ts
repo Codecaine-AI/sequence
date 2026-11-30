@@ -127,8 +127,10 @@ export function saveDraft(draft: StudioDraft, document: SequenceDocument): boole
   return updateDraft(draft, { document });
 }
 
-export function deleteDraft(id: string): void {
+export function deleteDraft(identity: DraftIdentity): void {
   const drafts = readDrafts();
-  delete drafts[id];
+  const existing = drafts[identity.id];
+  if (!existing || existing.generation !== identity.generation) return;
+  delete drafts[identity.id];
   writeDrafts(drafts);
 }

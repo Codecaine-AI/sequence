@@ -21,6 +21,8 @@ test("Climb writes a standalone SVG with both participants and both message arro
 
     const source = await readFile(join(briefDir, "diagram.svg"), "utf8");
     const svg = new DOMParser().parseFromString(source, "image/svg+xml").documentElement;
+    expect(svg.getAttribute("xmlns")).toBe("http://www.w3.org/2000/svg");
+    expect(svg.namespaceURI).toBe("http://www.w3.org/2000/svg");
     expect(svg.localName).toBe("svg");
 
     const width = Number(svg.getAttribute("width"));

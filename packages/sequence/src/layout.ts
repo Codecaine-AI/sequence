@@ -903,18 +903,21 @@ function computeLayout(
    */
   const bandBlank = (item: SequenceItem | undefined): number =>
     item?.kind === "fragment" ? 0 : item?.kind === "note" ? noteBottomMargin : rowHeight / 2;
+  const asyncSendersAtEdges = new Map<string, string>();
   /**
    * How far a frame edge or divider sits from the content of the row next
    * to it. A full-band bar on a sync call or a final send keeps
    * BAR_EDGE_GAP below the band. A note box keeps NOTE_EDGE_GAP. Any other
    * row keeps `pad` from its arrow, or from a nested frame's edge.
    */
-  const edgeGap = (item: SequenceItem | undefined, pad: number): number =>
-    item?.kind === "message" && (item.line === "sync" || turnEndSends.has(item.id))
+  const edgeGap = (item: SequenceItem | undefined, pad: number): number => {
+    if (item?.kind === "note") return unit(SEQUENCE_LAYOUT.NOTE_EDGE_GAP);
+    if (item?.kind !== "message") return pad;
+    if (item.line === "async") asyncSendersAtEdges.set(item.id, item.from);
+    return item.line === "sync" || turnEndSends.has(item.id)
       ? rowHeight / 2 + unit(SEQUENCE_LAYOUT.BAR_EDGE_GAP)
-      : item?.kind === "note"
-        ? unit(SEQUENCE_LAYOUT.NOTE_EDGE_GAP)
-        : pad;
+      : pad;
+  };
   /** Space a frame edge or divider adds below an operand's last row. */
   const closingPad = (items: SequenceItem[]): number => {
     const last = items[items.length - 1];
@@ -1269,7 +1272,6 @@ function computeLayout(
   const contentEnd = documentScope.endY;
 
   const bars: MutableActivation[] = [];
-  const asyncTurnEnds = new Set<string>();
   const activationWidth = unit(activationW);
   const activationOffset = activationStep(activationWidth);
   /** Air between a bar that stops for a frame and the frame's top edge. */
@@ -1594,7 +1596,6 @@ function computeLayout(
         // callee's bar for a call with no return; one that ends on a reply
         // ends at that arrow.
         const endsOnSend = row.from === activation.participantId && row.line !== "return";
-        if (endsOnSend && row.line === "async" && fragments.length > 0) asyncTurnEnds.add(row.id);
         const endY = endsOnSend ? rowBandEnd(row) : row.y;
         if (local.includes(activation)) {
           closeActivation(activation, endY, row.id);
@@ -1927,5 +1928,12 @@ function computeLayout(
     notes,
     activations,
   };
+  // Only the merged turn's actual last send can leave its bar at an edge.
+  const asyncTurnEnds = new Set<string>();
+  for (const bar of bars) {
+    if (bar.endIds && bar.endMessageId !== undefined && asyncSendersAtEdges.get(bar.endMessageId) === bar.participantId) {
+      asyncTurnEnds.add(bar.endMessageId);
+    }
+  }
   return { layout, activationDepth: deepestLevels, dockingExcess: excessByMessage, notesBesideBars: notesOnBars, turnEndSends: asyncTurnEnds };
 }

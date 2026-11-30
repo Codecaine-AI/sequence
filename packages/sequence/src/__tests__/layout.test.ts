@@ -1287,6 +1287,21 @@ describe("layoutSequence", () => {
     expect(fragment.outer.y + fragment.outer.height - last.y2).toBe(SEQUENCE_LAYOUT.FRAG_INNER_PAD);
   });
 
+  test.each([40, 80])("a caller turn ending on a send clears the frame at row gap %i", (rowGap) => {
+    const layout = layoutSequence(documentWith([{
+      kind: "fragment", id: "guard", op: "opt",
+      operands: [{ guard: "ready", items: [
+        { kind: "message", id: "request", from: "p1", to: "p2", line: "sync", text: "request" },
+        { kind: "message", id: "reply", from: "p2", to: "p1", line: "return", text: "reply" },
+        { kind: "message", id: "notify", from: "p1", to: "p3", line: "async", text: "notify" },
+      ] }],
+    }], { surface: { rowGap } }));
+    const caller = layout.activations.find(({ participantId }) => participantId === "p1")!.rect;
+    const frame = layout.fragments[0]!.outer;
+
+    expect(frame.y + frame.height - (caller.y + caller.height)).toBeGreaterThanOrEqual(SEQUENCE_LAYOUT.BAR_EDGE_GAP);
+  });
+
   test("a frame edge keeps BAR_EDGE_GAP below a sync call's short bar", () => {
     const layout = layoutSequence(documentWith([
       { kind: "message", id: "call", from: "p1", to: "p2", line: "sync", text: "call" },

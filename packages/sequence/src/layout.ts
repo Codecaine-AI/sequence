@@ -7,6 +7,7 @@ import type {
   SequenceItem,
   SequenceMessage,
   SequenceNote,
+  SequenceOperand,
   SequenceParticipant,
 } from "./schema";
 import {
@@ -257,8 +258,33 @@ interface ScopeFragmentEvent {
 
 type ScopeEvent = ScopeMessageEvent | ScopeFragmentEvent;
 
+function implicitElse(fragment: SequenceFragment, index: number): boolean {
+  return fragment.op === "alt" && index > 0;
+}
+
+function guardLabel(fragment: SequenceFragment, operand: SequenceOperand, index: number): string {
+  if (operand.guard) return `[${operand.guard}]`;
+  return implicitElse(fragment, index) ? "[else]" : "";
+}
+
+function activationStep(width: number): number {
+  return width / 3;
+}
+
+function visitParticipantIds(items: SequenceItem[], visit: (id: string) => void): void {
+  for (const item of items) {
+    if (item.kind === "message") {
+      visit(item.from);
+      visit(item.to);
+    } else if (item.kind === "note") {
+      visit(item.anchor);
+    } else {
+      for (const operand of item.operands) visitParticipantIds(operand.items, visit);
+    }
+  }
+}
+
 interface LayoutScope {
-  startY: number;
   endY: number;
   events: ScopeEvent[];
 }
@@ -628,18 +654,10 @@ function computeLayout(
   // Nested bars step right by a third of a bar per level, so a lifeline's
   // bars reach further right than left.
   const nestedBarReach = (index: number): number =>
-    unit(activationW / 3) * (activationDepth.get(doc.participants[index]!.id) ?? 0);
-  const frameColumns = (items: SequenceItem[], found: Set<number>): Set<number> => {
-    for (const item of items) {
-      if (item.kind === "message") {
-        found.add(participantIndex(item.from));
-        found.add(participantIndex(item.to));
-      } else if (item.kind === "note") {
-        found.add(participantIndex(item.anchor));
-      } else {
-        for (const operand of item.operands) frameColumns(operand.items, found);
-      }
-    }
+    unit(activationStep(activationW)) * (activationDepth.get(doc.participants[index]!.id) ?? 0);
+  const frameColumns = (items: SequenceItem[]): Set<number> => {
+    const found = new Set<number>();
+    visitParticipantIds(items, (id) => found.add(participantIndex(id)));
     found.delete(-1);
     return found;
   };
@@ -647,11 +665,11 @@ function computeLayout(
   // leftmost lifeline holds the widest guard, so no lifeline runs through it.
   const guardClearance = unit(SEQUENCE_LAYOUT.GUARD_CLEARANCE);
   const reserveGuardRoom = (fragment: SequenceFragment): void => {
-    const columns = [...frameColumns(fragment.operands.flatMap((operand) => operand.items), new Set())];
+    const columns = [...frameColumns(fragment.operands.flatMap((operand) => operand.items))];
     if (columns.length < 2) return;
     const left = Math.min(...columns);
     const widest = Math.max(...fragment.operands.map((operand, index) => {
-      const label = operand.guard ? `[${operand.guard}]` : fragment.op === "alt" && index > 0 ? "[else]" : "";
+      const label = guardLabel(fragment, operand, index);
       return label ? safeMeasure(label, guardFont) : 0;
     }));
     if (widest === 0) return;
@@ -723,7 +741,7 @@ function computeLayout(
             index,
             index + 1,
             safeMeasure(item.text, messageFont)
-              + unit(activationW * 4 / 3 + SEQUENCE_LAYOUT.SELF_LOOP_W + labelGap + LABEL_BOX_PAD.x + SEQUENCE_LAYOUT.GRID)
+              + unit(activationStep(activationW * 4) + SEQUENCE_LAYOUT.SELF_LOOP_W + labelGap + LABEL_BOX_PAD.x + SEQUENCE_LAYOUT.GRID)
               + nestedBarReach(index),
           );
           continue;
@@ -790,7 +808,7 @@ function computeLayout(
       let reach = Number.NEGATIVE_INFINITY;
       for (const item of items) {
         if (item.kind === "fragment") {
-          const columns = frameColumns(item.operands.flatMap((operand) => operand.items), new Set());
+          const columns = frameColumns(item.operands.flatMap((operand) => operand.items));
           let own = Number.NEGATIVE_INFINITY;
           if (columns.size > 0) {
             const left = Math.min(...columns);
@@ -1016,19 +1034,9 @@ function computeLayout(
 
   const collectParticipantIds = (fragment: SequenceFragment): string[] => {
     const found = new Set<string>();
-    const visit = (items: SequenceItem[]): void => {
-      for (const item of items) {
-        if (item.kind === "message") {
-          found.add(item.from);
-          found.add(item.to);
-        } else if (item.kind === "note") {
-          found.add(item.anchor);
-        } else {
-          for (const operand of item.operands) visit(operand.items);
-        }
-      }
-    };
-    for (const operand of fragment.operands) visit(operand.items);
+    for (const operand of fragment.operands) {
+      visitParticipantIds(operand.items, (id) => found.add(id));
+    }
     return doc.participants.filter((participant) => found.has(participant.id)).map(({ id }) => id);
   };
 
@@ -1067,7 +1075,7 @@ function computeLayout(
     startY: number,
     depth: number,
   ): LayoutScope => {
-    const scope: LayoutScope = { startY, endY: startY, events: [] };
+    const scope: LayoutScope = { endY: startY, events: [] };
     let cursor = startY;
     for (const [itemIndex, item] of items.entries()) {
       if (item.kind === "message") {
@@ -1123,7 +1131,7 @@ function computeLayout(
       const operandStarts: number[] = [];
       const hasGuardRow = (operandIndex: number): boolean => {
         const operand = item.operands[operandIndex]!;
-        return Boolean(operand.guard) || (item.op === "alt" && operandIndex > 0);
+        return Boolean(operand.guard) || implicitElse(item, operandIndex);
       };
       for (let operandIndex = 0; operandIndex < item.operands.length; operandIndex += 1) {
         if (operandIndex > 0) {
@@ -1188,11 +1196,7 @@ function computeLayout(
         { x: outerLeft, y: frameTop },
       ];
       fragmentRow.guardLabels = item.operands.map((operand, operandIndex) => {
-        const label = operand.guard
-          ? `[${operand.guard}]`
-          : item.op === "alt" && operandIndex > 0
-            ? "[else]"
-            : "";
+        const label = guardLabel(item, operand, operandIndex);
         return {
           operand: operandIndex,
           guard: operand.guard,
@@ -1264,7 +1268,7 @@ function computeLayout(
 
   const bars: MutableActivation[] = [];
   const activationWidth = unit(activationW);
-  const activationOffset = activationWidth / 3;
+  const activationOffset = activationStep(activationWidth);
   /** Air between a bar that stops for a frame and the frame's top edge. */
   const barFrameGap = unit(SEQUENCE_LAYOUT.GRID / 2);
   /** Ids of sync calls that the previous walk found no return for. */

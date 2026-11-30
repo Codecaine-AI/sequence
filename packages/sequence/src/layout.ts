@@ -1401,6 +1401,7 @@ function computeLayout(
   const walkScope = (
     scope: LayoutScope,
     inherited: MutableActivation[],
+    prefixOnly: readonly MutableActivation[] = [],
   ): Map<MutableActivation, ActivationClosure> => {
     const local: MutableActivation[] = [];
     const inheritedClosures = new Map<MutableActivation, ActivationClosure>();
@@ -1415,6 +1416,13 @@ function computeLayout(
       }
     };
     for (const [eventIndex, event] of scope.events.entries()) {
+      // A cut bar without a return here covers only the operand's initial
+      // run of involved messages, the same piece drawn by involvedRowsEnd.
+      for (const bar of prefixOnly) {
+        if (event.type === "fragment" || (event.row.from !== bar.participantId && event.row.to !== bar.participantId)) {
+          closedHere.add(bar);
+        }
+      }
       if (event.type === "fragment") {
         closeShortBars(() => false);
         // Each operand starts from the same activation state. Its returns are
@@ -1429,12 +1437,10 @@ function computeLayout(
         const cut = visible.filter((activation) =>
           activation.callerId !== undefined
           && event.operands.some((operand) => returns(operand, activation)));
-        const perOperand = event.operands.map((operand) => walkScope(
-          operand,
-          visible.filter((activation) => !cut.includes(activation)
-            || returns(operand, activation)
-            || involvedRowsEnd(operand, activation.participantId) !== undefined),
-        ));
+        const perOperand = event.operands.map((operand) => {
+          const prefixOnly = cut.filter((activation) => !returns(operand, activation));
+          return walkScope(operand, visible, prefixOnly);
+        });
         const mergedClosures = new Map<MutableActivation, ActivationClosure>();
         for (const closures of perOperand) {
           for (const [activation, closure] of closures) {

@@ -1286,6 +1286,8 @@ function computeLayout(
   let unmatchedCalls: ReadonlySet<string> = new Set();
   /** Caller-side turns, by the id of the row that starts them. */
   let callerTurns: ReadonlyMap<string, readonly CallerTurn[]> = new Map();
+  /** Calls whose bars enter a scope and are closed by a return inside it. */
+  const returnOwners = new Map<LayoutScope, ReadonlySet<string>>();
 
   const isOpen = (activation: MutableActivation, closedHere: Set<MutableActivation>): boolean =>
     activation.rect.height < 0 && !closedHere.has(activation);
@@ -1394,20 +1396,11 @@ function computeLayout(
     return undefined;
   };
 
-  /** Whether a scope, or a frame inside it, holds a return for this bar. */
-  const returns = (scope: LayoutScope, activation: MutableActivation): boolean => scope.events.some((event) =>
-    event.type === "fragment"
-      ? event.operands.some((operand) => returns(operand, activation))
-      : activation.endIds
-        ? activation.endIds.has(event.row.id)
-        : event.row.line === "return"
-          && event.row.from === activation.participantId
-          && event.row.to === activation.callerId);
-
   const fullBandRowsAtEdges = new Set<string>();
   const walkScope = (
     scope: LayoutScope,
     inherited: MutableActivation[],
+    discoverReturns: boolean,
     prefixOnly: readonly { bar: MutableActivation; endIndex: number }[] = [],
   ): Map<MutableActivation, ActivationClosure> => {
     const local: MutableActivation[] = [];
@@ -1439,14 +1432,15 @@ function computeLayout(
         // see it, so calls there dock on the bare lifeline and get bars of
         // their own. A caller's turn runs whole through the frame instead,
         // to its last step in any operand: the caller is active throughout.
-        const cut = visible.filter((activation) =>
-          activation.callerId !== undefined
-          && event.operands.some((operand) => returns(operand, activation)));
-        const perOperand = event.operands.map((operand) => {
+        const owners = event.operands.map((operand) => returnOwners.get(operand));
+        const cut = visible.filter((bar) => bar.callerId !== undefined
+          && owners.some((calls) => calls?.has(bar.startMessageId)));
+        const perOperand = event.operands.map((operand, index) => {
+          const calls = owners[index];
           const prefixOnly = cut
-            .filter((activation) => !returns(operand, activation))
+            .filter((bar) => !calls?.has(bar.startMessageId))
             .map((bar) => ({ bar, endIndex: involvedPrefixLength(operand, bar.participantId) }));
-          return walkScope(operand, visible, prefixOnly);
+          return walkScope(operand, visible, discoverReturns, prefixOnly);
         });
         const mergedClosures = new Map<MutableActivation, ActivationClosure>();
         for (const closures of perOperand) {
@@ -1461,7 +1455,7 @@ function computeLayout(
         for (const [activation, closure] of mergedClosures) {
           // The bar ends inside this frame: it stops above the frame and
           // shows in each operand until that operand's return.
-          if (cut.includes(activation)) activation.cuts.push({
+          if (activation.callerId !== undefined) activation.cuts.push({
             top: frameTop,
             bottom: frameTop + event.frame.outer.height,
             pieces: event.operands.map((operand, index) => {
@@ -1618,18 +1612,22 @@ function computeLayout(
     for (const activation of local) {
       if (activation.rect.height < 0) closeActivation(activation, scope.endY);
     }
+    if (discoverReturns && inheritedClosures.size > 0) {
+      returnOwners.set(scope, new Set([...inheritedClosures.keys()].map((bar) => bar.startMessageId)));
+    }
     return inheritedClosures;
   };
-  // The first walk finds the calls with no return; the second draws their
-  // bars short, so they neither run to the end of their scope nor stack.
-  walkScope(documentScope, []);
+  // Match returns before limiting docking to visible pieces. This lets an
+  // inner call consume a return even when it has the same caller and callee
+  // as a bar inherited from above the frame.
+  walkScope(documentScope, [], true);
   unmatchedCalls = new Set(bars.filter((bar) => bar.endMessageId === undefined).map((bar) => bar.startMessageId));
   callerTurns = findCallerTurns(documentScope, bars
     .filter((bar) => bar.endMessageId !== undefined)
     .flatMap((bar) => barSegments(bar, barFrameGap).map((segment) => ({ participantId: bar.participantId, ...segment }))));
   bars.length = 0;
   fullBandRowsAtEdges.clear();
-  walkScope(documentScope, []);
+  walkScope(documentScope, [], false);
 
   // One rect per visible piece of each bar: a bar that ends inside a frame
   // stops above the frame and continues inside each operand.

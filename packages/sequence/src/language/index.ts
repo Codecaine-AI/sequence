@@ -176,13 +176,13 @@ function sourceLines(source: string, errors: SequenceProgramError[]): SourceLine
   const lines: SourceLine[] = [];
   source.replace(/\r\n?/g, "\n").split("\n").forEach((raw, index) => {
     const line = index + 1;
-    if (raw.trim() === "") return;
     if (raw.includes("\t")) {
       errors.push({ line, message: "tabs are not valid indentation or content." });
       return;
     }
+    if (raw.trim() === "") return;
     const leading = raw.length - raw.trimStart().length;
-    if (leading % INDENT.length !== 0) {
+    if (leading % INDENT.length !== 0 || /[^ ]/.test(raw.slice(0, leading))) {
       errors.push({ line, message: "indentation must use exactly 2 spaces per level." });
       return;
     }
@@ -583,12 +583,13 @@ const codeSpan = (text: string): string => {
   return longest > 0 || text.startsWith(" ") ? `${ticks} ${text} ${ticks}` : `${ticks}${text}${ticks}`;
 };
 
-function inline(runs: readonly Run[]): string {
+function inline(runs: readonly Run[], mode: "markdown" | "literal" = "markdown"): string {
   return runs.map(run => {
     const attributes = run.attributes ?? {};
     for (const key of Object.keys(attributes)) {
       if (key !== "bold" && key !== "code") throw new Error(`Unsupported text attribute: ${key}`);
     }
+    if (mode === "literal") return run.insert;
     let text = attributes.code ? codeSpan(run.insert) : run.insert;
     if (attributes.bold) {
       const [, lead, body, trail] = /^(\s*)([\s\S]*?)(\s*)$/.exec(text)!;
@@ -627,7 +628,7 @@ function renderBlock(page: DocPage, block: Block): string {
   switch (block.type) {
     case "heading": return `${"#".repeat(Number(block.props.level))} ${inline(block.text ?? [])}`;
     case "paragraph": return inline(block.text ?? []);
-    case "code": return fence(inline((block.text ?? []).map(run => ({ insert: run.insert }))), String(block.props.language ?? ""));
+    case "code": return fence(inline(block.text ?? [], "literal"), String(block.props.language ?? ""));
     case "structured-table": {
       const columns = block.props.columns as Cell[];
       const rows = block.props.rows as Cell[][];

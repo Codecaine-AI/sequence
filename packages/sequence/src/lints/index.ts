@@ -132,7 +132,7 @@ function leftwardCalls(document: SequenceDocument): SequenceLintResult[] {
     if (from === undefined || to === undefined || to > from) continue;
     // A call back to a participant that the flow reached first is expected.
     if (ranks.get(message.to)! < ranks.get(message.from)!) continue;
-    const pair = `${message.from}>${message.to}`;
+    const pair = `${from}>${to}`;
     if (reported.has(pair)) continue;
     reported.add(pair);
     results.push({

@@ -1,22 +1,7 @@
 import type { SequenceAgentPatchOperation, SequenceStylePatch } from "./agent-schema";
 import { parseSequenceProgram } from "./language";
 import type { SequenceDocument, SequenceStyle } from "./schema";
-
-const STYLE_GROUP_KEYS = [
-  "surface",
-  "participant",
-  "lifeline",
-  "message",
-  "activation",
-  "fragment",
-  "note",
-] as const;
-
-type StyleGroupKey = (typeof STYLE_GROUP_KEYS)[number];
-
-function isStyleGroupKey(key: string): key is StyleGroupKey {
-  return (STYLE_GROUP_KEYS as readonly string[]).includes(key);
-}
+import { styleGroupSchemas } from "./style-schema";
 
 /**
  * Deep-merge a style patch one level into a style. Shortcut fields
@@ -35,7 +20,7 @@ export function mergeSequenceStyle(
       delete next[key];
       continue;
     }
-    if (isStyleGroupKey(key) && typeof value === "object") {
+    if (Object.hasOwn(styleGroupSchemas, key) && typeof value === "object") {
       const merged: Record<string, unknown> = {
         ...((base as Record<string, unknown>)[key] as Record<string, unknown> | undefined),
       };

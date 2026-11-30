@@ -1319,7 +1319,7 @@ describe("layoutSequence", () => {
     expect(frame.y + frame.height - (caller.y + caller.height)).toBeGreaterThanOrEqual(SEQUENCE_LAYOUT.BAR_EDGE_GAP);
   });
 
-  test("a frame edge keeps BAR_EDGE_GAP below a sync call's short bar", () => {
+  test.each(["async", "return"] as const)("frame edges clear short bars and the last %s message", (line) => {
     const layout = layoutSequence(documentWith([
       { kind: "message", id: "call", from: "p1", to: "p2", line: "sync", text: "call" },
       {
@@ -1332,7 +1332,7 @@ describe("layoutSequence", () => {
         ],
       },
       { kind: "note", id: "n2", anchor: "p1", side: "over", text: "after" },
-      { kind: "fragment", id: "f2", op: "opt", operands: [{ guard: "b", items: [{ kind: "message", id: "last", from: "p1", to: "p2", line: "async", text: "last" }] }] },
+      { kind: "fragment", id: "f2", op: "opt", operands: [{ guard: "b", items: [{ kind: "message", id: "last", from: "p1", to: "p2", line, text: "last" }] }] },
     ]));
     const frame = (id: string) => layout.fragments.find((fragment) => fragment.id === id)!;
     const bar = (startMessageId: string) => layout.activations.find((activation) => activation.participantId === "p2" && activation.startMessageId === startMessageId)!.rect;
@@ -1342,8 +1342,14 @@ describe("layoutSequence", () => {
     expect(frame("f1").outer.y - barBottom("call")).toBe(SEQUENCE_LAYOUT.BAR_EDGE_GAP);
     // The same gap sits between an operand's last short bar and the divider.
     expect(frame("f1").dividerYs[0]! - barBottom("inner")).toBe(SEQUENCE_LAYOUT.BAR_EDGE_GAP);
-    // A return leaves no bar below its arrow: that edge keeps the inner pad from the arrow, as before.
-    expect(frame("f2").outer.y + frame("f2").outer.height - layout.messages.find(({ id }) => id === "last")!.y2).toBe(SEQUENCE_LAYOUT.FRAG_INNER_PAD);
+    const bottom = frame("f2").outer.y + frame("f2").outer.height;
+    if (line === "return") {
+      const reply = layout.messages.find(({ id }) => id === "last")!;
+      expect(bottom - reply.y2).toBe(SEQUENCE_LAYOUT.FRAG_INNER_PAD);
+    } else {
+      const caller = layout.activations.find((bar) => bar.participantId === "p1" && bar.endMessageId === "last")!;
+      expect(bottom - (caller.rect.y + caller.rect.height)).toBe(SEQUENCE_LAYOUT.BAR_EDGE_GAP);
+    }
   });
 
   test("a frame edge or divider keeps NOTE_EDGE_GAP below a note box", () => {

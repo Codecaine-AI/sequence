@@ -1364,16 +1364,12 @@ function computeLayout(
   /**
    * In an operand that does not return a bar opened above its frame, the bar
    * shows only over the operand's first rows that its lifeline takes part
-   * in. Return the last row of that prefix, if there is one.
+   * in. The prefix length is also the first event where docking stops.
    */
-  const lastInvolvedPrefixRow = (operand: LayoutScope, participantId: string): SequenceMessageLayout | undefined => {
-    let lastRow: SequenceMessageLayout | undefined;
-    for (const event of operand.events) {
-      if (event.type === "fragment") break;
-      if (event.row.from !== participantId && event.row.to !== participantId) break;
-      lastRow = event.row;
-    }
-    return lastRow;
+  const involvedPrefixLength = (operand: LayoutScope, participantId: string): number => {
+    const firstExcluded = operand.events.findIndex((event) =>
+      event.type === "fragment" || (event.row.from !== participantId && event.row.to !== participantId));
+    return firstExcluded === -1 ? operand.events.length : firstExcluded;
   };
 
   /**
@@ -1412,7 +1408,7 @@ function computeLayout(
   const walkScope = (
     scope: LayoutScope,
     inherited: MutableActivation[],
-    prefixOnly: readonly MutableActivation[] = [],
+    prefixOnly: readonly { bar: MutableActivation; endIndex: number }[] = [],
   ): Map<MutableActivation, ActivationClosure> => {
     const local: MutableActivation[] = [];
     const inheritedClosures = new Map<MutableActivation, ActivationClosure>();
@@ -1429,10 +1425,8 @@ function computeLayout(
     for (const [eventIndex, event] of scope.events.entries()) {
       // A cut bar without a return here covers only the operand's initial
       // run of involved messages, the same piece used for the frame cut.
-      for (const bar of prefixOnly) {
-        if (event.type === "fragment" || (event.row.from !== bar.participantId && event.row.to !== bar.participantId)) {
-          closedHere.add(bar);
-        }
+      for (const { bar, endIndex } of prefixOnly) {
+        if (eventIndex === endIndex) closedHere.add(bar);
       }
       if (event.type === "fragment") {
         closeShortBars(() => false);
@@ -1449,7 +1443,9 @@ function computeLayout(
           activation.callerId !== undefined
           && event.operands.some((operand) => returns(operand, activation)));
         const perOperand = event.operands.map((operand) => {
-          const prefixOnly = cut.filter((activation) => !returns(operand, activation));
+          const prefixOnly = cut
+            .filter((activation) => !returns(operand, activation))
+            .map((bar) => ({ bar, endIndex: involvedPrefixLength(operand, bar.participantId) }));
           return walkScope(operand, visible, prefixOnly);
         });
         const mergedClosures = new Map<MutableActivation, ActivationClosure>();
@@ -1470,7 +1466,10 @@ function computeLayout(
             bottom: frameTop + event.frame.outer.height,
             pieces: event.operands.map((operand, index) => {
               const closure = perOperand[index]!.get(activation);
-              const prefixEnd = closure ? undefined : lastInvolvedPrefixRow(operand, activation.participantId);
+              const prefixLastEvent = closure
+                ? undefined
+                : operand.events[involvedPrefixLength(operand, activation.participantId) - 1];
+              const prefixEnd = prefixLastEvent?.type === "message" ? prefixLastEvent.row : undefined;
               const bandEnd = prefixEnd ? rowBandEnd(prefixEnd) : undefined;
               const bottom = closure?.endY
                 ?? (bandEnd === undefined ? event.operandTops[index]! : Math.min(bandEnd, operand.endY));

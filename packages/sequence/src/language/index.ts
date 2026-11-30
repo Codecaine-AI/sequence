@@ -662,10 +662,25 @@ export function renderDocPage(page: DocPage): string {
 /** The body of one `## ` section of a Markdown file, without its heading. */
 export function markdownSection(markdown: string, headingPrefix: string): string {
   const lines = markdown.split("\n");
-  const start = lines.findIndex(line => line.startsWith(`## ${headingPrefix}`));
+  let fenceMarker = "";
+  let start = -1;
+  for (const [index, line] of lines.entries()) {
+    const delimiter = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    if (delimiter) {
+      const marker = delimiter[1]!;
+      const rest = line.slice(delimiter[0].length);
+      if (fenceMarker) {
+        if (marker.startsWith(fenceMarker) && /^[ \t]*\r?$/.test(rest)) fenceMarker = "";
+      } else if (marker.startsWith("~") || !rest.includes("`")) {
+        fenceMarker = marker;
+      }
+    } else if (!fenceMarker && line.startsWith("## ")) {
+      if (start >= 0) return lines.slice(start, index).join("\n").trim();
+      if (line.startsWith(`## ${headingPrefix}`)) start = index + 1;
+    }
+  }
   if (start < 0) throw new Error(`No "## ${headingPrefix}" section`);
-  const next = lines.findIndex((line, index) => index > start && line.startsWith("## "));
-  return lines.slice(start + 1, next < 0 ? undefined : next).join("\n").trim();
+  return lines.slice(start).join("\n").trim();
 }
 
 export type {

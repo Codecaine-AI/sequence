@@ -1506,6 +1506,34 @@ seq
     expect(frame.x + frame.width).toBeLessThan(service.header.x + service.header.width);
   });
 
+  test.each([80, 50.1])("an inherited activation filling a row band leaves 12 px before the operand divider at row gap %s", (rowGap) => {
+    const layout = layoutSequence(documentWith([
+      { kind: "message", id: "call", from: "p1", to: "p2", line: "sync", text: "Call" },
+      {
+        kind: "fragment",
+        id: "choice",
+        op: "alt",
+        operands: [
+          { guard: "sending", items: [
+            { kind: "message", id: "send", from: "p2", to: "p3", line: "async", text: "Send" },
+          ] },
+          { items: [
+            { kind: "message", id: "reply", from: "p2", to: "p1", line: "return", text: "Reply" },
+          ] },
+        ],
+      },
+    ], { surface: { rowGap } }));
+    const divider = layout.fragments[0]!.dividerYs[0]!;
+    const send = layout.messages.find(({ id }) => id === "send")!;
+    const piece = layout.activations.find(({ participantId, startMessageId, rect }) =>
+      participantId === "p2" && startMessageId === "call"
+      && rect.y <= send.y && rect.y + rect.height >= send.y)!;
+    const bottom = piece.rect.y + piece.rect.height;
+
+    expect(bottom).toBeCloseTo(send.y + rowGap / 2, 9);
+    expect(divider - bottom).toBeCloseTo(12, 9);
+  });
+
   test("operand dividers keep clearance from surrounding operand contents", () => {
     const layout = layoutSequence(documentWith([
       {

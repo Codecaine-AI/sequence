@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { WRITING_GUIDE } from "../language";
+import { markdownSection, WRITING_GUIDE } from "../language";
 import { renderWritingGuide } from "../language/write-writing-guide";
 
 describe("WRITING_GUIDE", () => {
@@ -15,4 +15,10 @@ describe("WRITING_GUIDE", () => {
     expect(WRITING_GUIDE).toContain("| `->` | async | solid line, open arrowhead |");
     expect(WRITING_GUIDE).toContain("1. **The JSON `SequenceDocument` is the single source of truth.**");
   });
+});
+
+test("markdownSection keeps example headings in the section body", () => {
+  const body = ["Before.", "```markdown", "## Example", "```", "After."].join("\n");
+  const markdown = ["## Decisions", body, "## Next", "Outside."].join("\n");
+  expect(markdownSection(markdown, "Decisions")).toBe(body);
 });

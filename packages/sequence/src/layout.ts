@@ -1397,6 +1397,14 @@ function computeLayout(
     const local: MutableActivation[] = [];
     const inheritedClosures = new Map<MutableActivation, ActivationClosure>();
     const closedHere = new Set<MutableActivation>();
+    const applyClosure = (activation: MutableActivation, closure: ActivationClosure): void => {
+      if (local.includes(activation)) {
+        closeActivation(activation, closure.endY, closure.endMessageId);
+      } else {
+        inheritedClosures.set(activation, closure);
+      }
+      closedHere.add(activation);
+    };
     // A bar for a call with no return covers its own row and the rows right
     // after it that its lifeline takes part in. It ends at the first row
     // without that lifeline, at a frame, or at the end of its scope.
@@ -1470,12 +1478,7 @@ function computeLayout(
               return { top: Math.min(top, bottom), bottom };
             }),
           });
-          if (local.includes(activation)) {
-            closeActivation(activation, closure.endY, closure.endMessageId);
-          } else {
-            inheritedClosures.set(activation, closure);
-          }
-          closedHere.add(activation);
+          applyClosure(activation, closure);
         }
         continue;
       }
@@ -1568,12 +1571,7 @@ function computeLayout(
         const runsOn = openMatches.length <= 1 && next?.type === "message"
           && next.row.line === "return" && next.row.from === row.from && next.row.to === row.to;
         if (match && !runsOn) {
-          if (local.includes(match)) {
-            closeActivation(match, row.y, row.id);
-          } else {
-            inheritedClosures.set(match, { endY: row.y, endMessageId: row.id });
-          }
-          closedHere.add(match);
+          applyClosure(match, { endY: row.y, endMessageId: row.id });
         }
       } else {
         setMessageGeometry(row, inherited, local, closedHere);

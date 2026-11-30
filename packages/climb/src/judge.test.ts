@@ -30,3 +30,20 @@ test("runJudge clears an old score for a brief that has no diagram this time", a
   expect(results).toEqual([]);
   expect(await Bun.file(join(root, "scores/sol/stale.json")).exists()).toBe(false);
 });
+
+test("an incomplete render yields a failed job for each affected brief", async () => {
+  const root = await mkdtemp(join(tmpdir(), "climb-judge-"));
+  const runDir = join(root, "run");
+  for (const slug of ["first", "second"]) {
+    const dir = join(runDir, slug);
+    await mkdir(dir, { recursive: true });
+    await writeFile(join(dir, "brief.md"), slug);
+    await writeFile(join(dir, "diagram.png"), "synthetic render");
+  }
+
+  const results = await runJudge({ runDir, judges: ["sol"], out: join(root, "scores"), concurrency: 1 });
+  expect(results.map(({ slug, ok }) => ({ slug, ok }))).toEqual([
+    { slug: "first", ok: false },
+    { slug: "second", ok: false },
+  ]);
+});

@@ -1583,6 +1583,13 @@ function computeLayout(
             inheritedClosures.set(match, { endY: row.y, endMessageId: row.id });
           }
           closedHere.add(match);
+          const tip = row.selfLoop?.at(-1);
+          if (tip) {
+            // The upper leg leaves before the return closes its bar. The
+            // arrowhead docks below that closure on the lower leg.
+            row.x2 = dockX(row.to, participantX(row.from), row.y2, inherited, local, closedHere);
+            tip.x = row.x2;
+          }
         }
       } else {
         setMessageGeometry(row, inherited, local, closedHere);

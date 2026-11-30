@@ -102,12 +102,12 @@ function lineSpans(lines: string[], x: number, lineHeight: number): string {
   return spans.join("");
 }
 
-function renderDefs(scale: number, colors: SequenceResolvedColors): string {
+function renderDefs(scale: number, colors: SequenceResolvedColors, markerPrefix: string): string {
   return [
     "<defs>",
-    `<marker id="seq-arrow-sync" data-seq-marker="sync" viewBox="0 0 10 9" refX="9" refY="4.5" markerWidth="${number(10 * scale)}" markerHeight="${number(9 * scale)}" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M 0 0 L 9 4.5 L 0 9 Z" fill="${colors.messageStroke}" /></marker>`,
-    `<marker id="seq-arrow-async" data-seq-marker="async" viewBox="0 0 10 9" refX="9" refY="4.5" markerWidth="${number(10 * scale)}" markerHeight="${number(9 * scale)}" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M 1 1 L 9 4.5 L 1 8" fill="none" stroke="${colors.messageStroke}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></marker>`,
-    `<marker id="seq-arrow-return" data-seq-marker="return" viewBox="0 0 10 9" refX="9" refY="4.5" markerWidth="${number(10 * scale)}" markerHeight="${number(9 * scale)}" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M 1 1 L 9 4.5 L 1 8" fill="none" stroke="${colors.lifelineStroke}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></marker>`,
+    `<marker id="${markerPrefix}-sync" data-seq-marker="sync" viewBox="0 0 10 9" refX="9" refY="4.5" markerWidth="${number(10 * scale)}" markerHeight="${number(9 * scale)}" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M 0 0 L 9 4.5 L 0 9 Z" fill="${colors.messageStroke}" /></marker>`,
+    `<marker id="${markerPrefix}-async" data-seq-marker="async" viewBox="0 0 10 9" refX="9" refY="4.5" markerWidth="${number(10 * scale)}" markerHeight="${number(9 * scale)}" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M 1 1 L 9 4.5 L 1 8" fill="none" stroke="${colors.messageStroke}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></marker>`,
+    `<marker id="${markerPrefix}-return" data-seq-marker="return" viewBox="0 0 10 9" refX="9" refY="4.5" markerWidth="${number(10 * scale)}" markerHeight="${number(9 * scale)}" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M 1 1 L 9 4.5 L 1 8" fill="none" stroke="${colors.lifelineStroke}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" /></marker>`,
     "</defs>",
   ].join("");
 }
@@ -192,12 +192,9 @@ function renderMessage(
   scale: number,
   colors: SequenceResolvedColors,
   style: SequenceStyle,
+  markerPrefix: string,
 ): string {
-  const marker = message.line === "sync"
-    ? "seq-arrow-sync"
-    : message.line === "async"
-      ? "seq-arrow-async"
-      : "seq-arrow-return";
+  const marker = `${markerPrefix}-${message.line}`;
   // A return takes the lifeline gray, so color tells a reply from a call.
   const stroke = message.line === "return" ? colors.lifelineStroke : colors.messageStroke;
   const dash = message.line === "return"
@@ -286,7 +283,12 @@ function renderNote(
 export function renderSequenceSvgContents(
   document: SequenceDocument,
   layout: SequenceLayout,
+  viewerId?: string,
 ): string {
+  // React root prefixes can contain punctuation. Encode the instance ID as
+  // ASCII so the same fragment is safe in both an SVG id and a CSS url().
+  const markerPrefix = viewerId === undefined ? "seq-arrow"
+    : `seq-arrow-${Array.from(viewerId, (char) => char.codePointAt(0)!.toString(16)).join("-")}`;
   const style = document.style;
   const colors = resolveSequenceColors(style);
   // A set dash draws equal dashes and gaps; the default packs 6px dashes
@@ -302,7 +304,7 @@ export function renderSequenceSvgContents(
   const lifelineOpacity = opacityAttr(style.lifeline?.opacity);
   const activationOpacity = opacityAttr(style.activation?.opacity);
   return [
-    renderDefs(layout.scale, colors),
+    renderDefs(layout.scale, colors, markerPrefix),
     `<rect class="seq-background" x="0" y="0" width="${number(layout.width)}" height="${number(layout.height)}" fill="${colors.background}" />`,
     layout.title
       ? `<text ${textAnchor(layout.title.anchor)} class="seq-title" fill="${colors.text}" ${fontAttrs("title", layout.scale)}>${lineSpans(layout.title.lines, layout.title.anchor.x, layout.title.lineHeight)}</text>`
@@ -315,7 +317,7 @@ export function renderSequenceSvgContents(
       `<rect data-participant-id="${escapeXml(activation.participantId)}" data-level="${activation.level}" x="${number(activation.rect.x)}" y="${number(activation.rect.y)}" width="${number(activation.rect.width)}" height="${number(activation.rect.height)}" fill="${activationFill(activation.level, colors)}" stroke="${activation.level > 0 ? style.activation?.stroke ?? colors.lifelineStroke : colors.activationStroke}" stroke-width="${number(activation.level > 0 ? 0.5 * layout.scale : layout.scale)}"${activationOpacity} />`
     ).join("")}</g>`,
     `<g class="seq-fragment-labels">${layout.fragments.map((fragment) => renderFragmentLabels(fragment, layout.scale, colors)).join("")}</g>`,
-    `<g class="seq-messages">${layout.messages.map((message) => renderMessage(message, layout.scale, colors, style)).join("")}</g>`,
+    `<g class="seq-messages">${layout.messages.map((message) => renderMessage(message, layout.scale, colors, style, markerPrefix)).join("")}</g>`,
     `<g class="seq-notes">${layout.notes.map((note) => renderNote(note, layout.scale, colors, style)).join("")}</g>`,
     `<g class="seq-participants">${layout.participants.map((participant) => renderParticipant(participant, layout.scale, colors, style)).join("")}</g>`,
     `<g class="seq-participant-footers">${layout.participantFooters.map((participant) => renderParticipant(participant, layout.scale, colors, style)).join("")}</g>`,

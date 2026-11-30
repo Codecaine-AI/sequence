@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type CSSProperties } from "react";
+import { useId, useSyncExternalStore, type CSSProperties } from "react";
 
 import { layoutSequence } from "../layout";
 import type { SequenceDocument } from "../schema";
@@ -30,7 +30,7 @@ export function SequenceDiagram({ document, className, measure }: SequenceDiagra
     sequenceTextMetricsVersion,
   );
   const layout = layoutSequence(document, measure);
-  const contents = renderSequenceSvgContents(document, layout);
+  const contents = renderSequenceSvgContents(document, layout, useId());
   const classes = className ? `sequence-diagram ${className}` : "sequence-diagram";
   const style = {
     ...sequenceStyleToCssVars(document.style),

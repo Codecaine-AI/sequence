@@ -101,6 +101,8 @@ function nullableGroups<Groups extends Record<string, TObject>>(groups: Groups) 
 }
 
 const patchGroups = nullableGroups(styleGroupSchemas);
+const styleGroupNames = Object.keys(styleGroupSchemas).join(", ");
+const styleShortcutNames = Object.keys(styleShortcutSchema.properties).join(", ");
 
 export const SequenceSurfaceStylePatchSchema = patchGroups.surface.anyOf[0];
 export const SequenceParticipantStylePatchSchema = patchGroups.participant.anyOf[0];
@@ -115,7 +117,7 @@ export const SequenceStylePatchSchema = Type.Object({
   ...patchGroups,
 }, {
   additionalProperties: false,
-  description: "Style patch deep-merged one level into the document style. Element groups (surface, participant, lifeline, message, activation, fragment, note) merge per-field; the shortcut fields (accent, fragmentAccent, participantFill, scale) merge as before. null clears a field or a whole group; omitted fields are preserved.",
+  description: `Style patch deep-merged one level into the document style. Element groups (${styleGroupNames}) merge per-field; the shortcut fields (${styleShortcutNames}) merge as before. null clears a field or a whole group; omitted fields are preserved.`,
 });
 
 type MutuallyAssignable<A, B> = A extends B ? (B extends A ? true : never) : never;
@@ -172,7 +174,7 @@ export const SEQUENCE_AGENT_PATCH_OPERATIONS: {
   },
   {
     type: "setStyle",
-    description: "Deep-merge visual style fields one level: element groups (surface, participant, lifeline, message, activation, fragment, note) merge per-field, shortcuts merge as before, and null clears a field or group. Omitted fields are preserved. Use this for styling; styling is deliberately absent from the sequence program.",
+    description: `Deep-merge visual style fields one level: element groups (${styleGroupNames}) merge per-field, shortcuts merge as before, and null clears a field or group. Omitted fields are preserved. Use this for styling; styling is deliberately absent from the sequence program.`,
     params: SetStyleParamsSchema,
   },
   {

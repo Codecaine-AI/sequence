@@ -1262,6 +1262,7 @@ function computeLayout(
   const contentEnd = documentScope.endY;
 
   const bars: MutableActivation[] = [];
+  const closingSelfReturns: SequenceMessageLayout[] = [];
   const activationWidth = unit(activationW);
   const activationOffset = activationStep(activationWidth);
   /** Air between a bar that stops for a frame and the frame's top edge. */
@@ -1583,13 +1584,7 @@ function computeLayout(
             inheritedClosures.set(match, { endY: row.y, endMessageId: row.id });
           }
           closedHere.add(match);
-          const tip = row.selfLoop?.at(-1);
-          if (tip) {
-            // The upper leg leaves before the return closes its bar. The
-            // arrowhead docks below that closure on the lower leg.
-            row.x2 = dockX(row.to, participantX(row.from), row.y2, inherited, local, closedHere);
-            tip.x = row.x2;
-          }
+          if (!discoverReturns && row.selfLoop) closingSelfReturns.push(row);
         }
       } else {
         setMessageGeometry(row, inherited, local, closedHere);
@@ -1629,6 +1624,19 @@ function computeLayout(
         endMessageId: bar.endMessageId,
       });
     }
+  }
+
+  // The lower leg can still meet the closing bar at its minimum painted height.
+  // Use the final pieces here so frame cuts and continuing bars are included.
+  for (const row of closingSelfReturns) {
+    let edge = participantX(row.to);
+    for (const { participantId, rect } of activations) {
+      if (participantId === row.to && rect.y <= row.y2 && row.y2 <= rect.y + rect.height) {
+        edge = Math.max(edge, rect.x + rect.width);
+      }
+    }
+    row.x2 = edge;
+    row.selfLoop!.at(-1)!.x = edge;
   }
 
   // A label centered on a long arrow sits on the lifelines and bars the

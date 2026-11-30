@@ -91,3 +91,18 @@ seq
     expect(tip.x).toBeCloseTo(lifeline.centerX);
   }
 });
+
+test("a closing self-return docks on a minimum-height bar that still reaches its tip", () => {
+  const parsed = parseSequenceProgram(`participant 1 text=Worker
+seq
+  1 > 1 text=Enter
+  1 --> 1 text=Leave`);
+  if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+  const layout = layoutSequence({ ...parsed.document, style: { surface: { rowGap: 0.5 } } });
+  const reply = layout.messages[1]!;
+  const closing = layout.activations.find(({ endMessageId }) => endMessageId === reply.id)!;
+  expect(reply.y2).toBeGreaterThan(reply.y1);
+  expect(reply.y2).toBeLessThanOrEqual(closing.rect.y + closing.rect.height);
+  expect(reply.x2).toBeCloseTo(closing.rect.x + closing.rect.width);
+  expect(reply.selfLoop?.at(-1)).toEqual({ x: reply.x2, y: reply.y2 });
+});

@@ -304,11 +304,6 @@ interface MutableActivation {
    * Last row covered by a callee bar for a sync call with no matching return.
    */
   shortEndRow?: SequenceMessageLayout;
-  /**
-   * Set on a caller-side bar: the rows that end its turn, one per path
-   * through the frames it ends inside.
-   */
-  endIds?: ReadonlySet<string>;
   /** Frames this bar enters and ends inside, outermost last-recorded. */
   cuts: ActivationCut[];
 }
@@ -332,7 +327,8 @@ interface ActivationCut {
  */
 interface CallerTurn {
   participantId: string;
-  endIds: ReadonlySet<string>;
+  /** The last row in drawing order, even when the turn spans several operands. */
+  endRow: SequenceMessageLayout;
 }
 
 /** The frame operands that enclose a row, outermost first. */
@@ -429,28 +425,16 @@ function findCallerTurns(
     span.participantId === participantId && span.top <= y && y <= span.bottom);
   const within = (path: RowPath, prefix: RowPath): boolean =>
     prefix.every((step, index) => path[index]?.frame === step.frame && path[index]?.operand === step.operand);
-  // Two rows lie on one run unless some frame puts them in different operands.
-  const oneRun = (a: RowPath, b: RowPath): boolean => {
-    for (let index = 0; index < Math.min(a.length, b.length); index += 1) {
-      if (a[index]!.frame !== b[index]!.frame) return true;
-      if (a[index]!.operand !== b[index]!.operand) return false;
-    }
-    return true;
-  };
   // Both ends of an async message can start a turn on its row.
   const turns = new Map<string, CallerTurn[]>();
   const participantIds = new Set(ordered.flatMap(({ row }) => [row.from, row.to]));
   for (const participantId of participantIds) {
-    let turn: { start: SequenceMessageLayout; path: RowPath; rows: typeof ordered; waits: boolean } | undefined;
+    let turn: { start: SequenceMessageLayout; path: RowPath; last: SequenceMessageLayout; waits: boolean } | undefined;
     const finish = (): void => {
-      if (turn?.waits) {
-        const { rows } = turn;
-        const ends = rows.filter(({ path }, index) => !rows.slice(index + 1).some((later) => oneRun(path, later.path)));
-        if (ends.some(({ row }) => row !== turn!.start)) {
-          const starting = turns.get(turn.start.id) ?? [];
-          starting.push({ participantId, endIds: new Set(ends.map(({ row }) => row.id)) });
-          turns.set(turn.start.id, starting);
-        }
+      if (turn?.waits && turn.last !== turn.start) {
+        const starting = turns.get(turn.start.id) ?? [];
+        starting.push({ participantId, endRow: turn.last });
+        turns.set(turn.start.id, starting);
       }
       turn = undefined;
     };
@@ -461,21 +445,21 @@ function findCallerTurns(
       if (row.to === participantId && row.from !== participantId && row.line === "async") {
         // An answer from the participant the turn last messaged continues
         // the turn: the participant was waiting for it.
-        const last = turn?.rows[turn.rows.length - 1]?.row;
+        const last = turn?.last;
         if (turn && last?.from === participantId && last.to === row.from && within(path, turn.path)) {
-          turn.rows.push(entry);
+          turn.last = row;
           continue;
         }
         finish();
-        turn = { start: row, path, rows: [], waits: false };
+        turn = { start: row, path, last: row, waits: false };
         continue;
       }
       const acts = (row.from === participantId && row.line !== "return")
         || (row.to === participantId && row.from !== participantId && row.line === "return");
       if (!acts) continue;
       if (turn && !within(path, turn.path)) finish();
-      turn ??= { start: row, path, rows: [], waits: false };
-      turn.rows.push(entry);
+      turn ??= { start: row, path, last: row, waits: false };
+      turn.last = row;
       if (row.line === "sync" && row.to !== participantId) turn.waits = true;
     }
     finish();
@@ -1292,14 +1276,22 @@ function computeLayout(
   const isOpen = (activation: MutableActivation, closedHere: Set<MutableActivation>): boolean =>
     activation.rect.height < 0 && !closedHere.has(activation);
 
+  // A caller turn is drawn as one span. It can dock arrows and support
+  // nested activations only at rows inside that span, including in frames.
+  const isVisible = (activation: MutableActivation, y: number, closedHere: Set<MutableActivation>): boolean =>
+    activation.callerId === undefined
+      ? activation.rect.y <= y && y - activation.rect.y <= activation.rect.height
+      : isOpen(activation, closedHere);
+
   const activeFor = (
     participantId: string,
+    y: number,
     inherited: MutableActivation[],
     local: MutableActivation[],
     closedHere: Set<MutableActivation>,
   ): MutableActivation | undefined => {
     const active = [...inherited, ...local].filter(
-      (activation) => activation.participantId === participantId && isOpen(activation, closedHere),
+      (activation) => activation.participantId === participantId && isVisible(activation, y, closedHere),
     );
     return active[active.length - 1];
   };
@@ -1307,11 +1299,12 @@ function computeLayout(
   const dockX = (
     participantId: string,
     towardX: number,
+    y: number,
     inherited: MutableActivation[],
     local: MutableActivation[],
     closedHere: Set<MutableActivation>,
   ): number => {
-    const activation = activeFor(participantId, inherited, local, closedHere);
+    const activation = activeFor(participantId, y, inherited, local, closedHere);
     const center = participantX(participantId);
     if (!activation) return center;
     return towardX >= center
@@ -1328,27 +1321,25 @@ function computeLayout(
     const fromCenter = participantX(row.from);
     const toCenter = participantX(row.to);
     if (row.from === row.to) {
-      const active = activeFor(row.from, inherited, local, closedHere);
+      const active = activeFor(row.from, row.y, inherited, local, closedHere);
       const edge = active ? active.rect.x + active.rect.width : fromCenter;
       const right = Math.max(edge, fromCenter) + unit(SEQUENCE_LAYOUT.SELF_LOOP_W);
-      const targetActive = activeFor(row.to, inherited, local, closedHere);
-      const targetEdge = targetActive ? targetActive.rect.x + targetActive.rect.width : toCenter;
       row.x1 = edge;
       row.y1 = row.y;
-      row.x2 = targetEdge;
+      row.x2 = edge;
       row.y2 = row.y + rowHeight / 2;
       row.selfLoop = [
         { x: edge, y: row.y },
         { x: right, y: row.y },
         { x: right, y: row.y2 },
-        { x: targetEdge, y: row.y2 },
+        { x: edge, y: row.y2 },
       ];
       row.label = { x: right + unit(labelGap), y: row.y + unit(14), anchor: "start" };
       return;
     }
-    row.x1 = dockX(row.from, toCenter, inherited, local, closedHere);
+    row.x1 = dockX(row.from, toCenter, row.y, inherited, local, closedHere);
     row.y1 = row.y;
-    row.x2 = dockX(row.to, fromCenter, inherited, local, closedHere);
+    row.x2 = dockX(row.to, fromCenter, row.y, inherited, local, closedHere);
     row.y2 = row.y;
     row.selfLoop = undefined;
     row.label = { x: (row.x1 + row.x2) / 2, y: row.y - unit(labelGap), anchor: "middle" };
@@ -1426,7 +1417,8 @@ function computeLayout(
         // Each operand starts from the same activation state. Its returns are
         // branch-local until they are merged here, which prevents one sibling
         // from changing the state observed by another sibling.
-        const visible = [...inherited, ...local].filter((activation) => isOpen(activation, closedHere));
+        const frameTop = event.frame.outer.y;
+        const visible = [...inherited, ...local].filter((activation) => isVisible(activation, frameTop, closedHere));
         // A call's bar that some operand returns stops at this frame. An
         // operand that neither returns it nor opens on its lifeline does not
         // see it, so calls there dock on the bare lifeline and get bars of
@@ -1451,7 +1443,6 @@ function computeLayout(
             }
           }
         }
-        const frameTop = event.frame.outer.y;
         for (const [activation, closure] of mergedClosures) {
           // The bar ends inside this frame: it stops above the frame and
           // shows in each operand until that operand's return.
@@ -1503,15 +1494,19 @@ function computeLayout(
         }
       }
       for (const turn of callerTurns.get(row.id) ?? []) {
-        const top = activeFor(turn.participantId, inherited, local, closedHere);
+        const top = activeFor(turn.participantId, row.y, inherited, local, closedHere);
         const level = top ? top.level + 1 : 0;
         const center = participantX(turn.participantId) + level * activationOffset;
+        const end = turn.endRow;
+        // A send ends at the bottom of its band. A reply ends at its arrow.
+        const endsOnSend = end.from === turn.participantId && end.line !== "return";
+        const endY = endsOnSend ? rowBandEnd(end) : end.y;
         const activation: MutableActivation = {
           participantId: turn.participantId,
           level,
-          rect: { x: center - activationWidth / 2, y: row.y, width: activationWidth, height: -1 },
+          rect: { x: center - activationWidth / 2, y: row.y, width: activationWidth, height: endY - row.y },
           startMessageId: row.id,
-          endIds: turn.endIds,
+          endMessageId: end.id,
           cuts: [],
         };
         local.push(activation);
@@ -1523,6 +1518,7 @@ function computeLayout(
         const sourceX = dockX(
           row.from,
           participantX(row.to),
+          row.y,
           inherited,
           local,
           closedHere,
@@ -1531,10 +1527,10 @@ function computeLayout(
         // A call with no return onto a lifeline that is already active adds
         // no bar: the open bar covers it. Self-calls still nest.
         const covering = unmatched && row.from !== row.to
-          ? activeFor(row.to, inherited, local, closedHere)
+          ? activeFor(row.to, row.y, inherited, local, closedHere)
           : undefined;
         if (!covering) {
-          const top = activeFor(row.to, inherited, local, closedHere);
+          const top = activeFor(row.to, row.y, inherited, local, closedHere);
           const level = top ? top.level + 1 : 0;
           const center = participantX(row.to) + level * activationOffset;
           const activation: MutableActivation = {
@@ -1590,20 +1586,6 @@ function computeLayout(
         }
       } else {
         setMessageGeometry(row, inherited, local, closedHere);
-      }
-      for (const activation of [...inherited, ...local]) {
-        if (!activation.endIds?.has(row.id) || !isOpen(activation, closedHere)) continue;
-        // A turn that ends on its own send covers that row's band, like the
-        // callee's bar for a call with no return; one that ends on a reply
-        // ends at that arrow.
-        const endsOnSend = row.from === activation.participantId && row.line !== "return";
-        const endY = endsOnSend ? rowBandEnd(row) : row.y;
-        if (local.includes(activation)) {
-          closeActivation(activation, endY, row.id);
-        } else {
-          inheritedClosures.set(activation, { endY, endMessageId: row.id });
-        }
-        closedHere.add(activation);
       }
     }
     closeShortBars(() => false);
@@ -1936,7 +1918,7 @@ function computeLayout(
   };
   for (const bar of bars) {
     const end = bar.endMessageId === undefined ? undefined : messagesAtEdges.get(bar.endMessageId);
-    if (bar.endIds && end?.line === "async" && end.from === bar.participantId) {
+    if (bar.callerId === undefined && end?.line === "async" && end.from === bar.participantId) {
       fullBandRowsAtEdges.add(end.id);
     }
     if (bar.shortEndRow && bar.endMessageId === undefined && messagesAtEdges.has(bar.shortEndRow.id)) {

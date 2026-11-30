@@ -1,4 +1,5 @@
-import { Type, type Static, type TObject } from "@sinclair/typebox";
+import { Type, type Static, type TObject, type TProperties } from "@sinclair/typebox";
+import { styleGroupSchemas, styleShortcutSchema } from "./style-schema";
 
 /**
  * setStyle payloads are PATCHES, not documents: every field may also be
@@ -78,75 +79,40 @@ export type SequenceAgentPatchOperation =
   | { type: "setStyle"; style: SequenceStylePatch }
   | { type: "setTitle"; title: string };
 
-const NullableString = () => Type.Optional(Type.Union([Type.String(), Type.Null()]));
-const NullableNumber = () => Type.Optional(Type.Union([Type.Number(), Type.Null()]));
-const nullableGroup = <T extends TObject>(schema: T) =>
-  Type.Optional(Type.Union([schema, Type.Null()]));
+function nullableFields<Properties extends TProperties>(schema: TObject<Properties>) {
+  // The union is optional as a whole. Its value branch has no optional marker.
+  const required = Type.Required(schema);
+  return Type.Mapped(
+    Type.KeyOf(required),
+    (key) => Type.Optional(Type.Union([Type.Index(required, key), Type.Null()])),
+    { additionalProperties: false },
+  );
+}
 
-export const SequenceSurfaceStylePatchSchema = Type.Object({
-  background: NullableString(),
-  margin: NullableNumber(),
-  columnGap: NullableNumber(),
-  rowGap: NullableNumber(),
-}, { additionalProperties: false });
+function nullableGroup<Properties extends TProperties>(schema: TObject<Properties>) {
+  return Type.Optional(Type.Union([nullableFields(schema), Type.Null()]));
+}
 
-export const SequenceParticipantStylePatchSchema = Type.Object({
-  fill: NullableString(),
-  stroke: NullableString(),
-  text: NullableString(),
-  padding: NullableNumber(),
-  cornerRadius: NullableNumber(),
-  opacity: NullableNumber(),
-}, { additionalProperties: false });
+function nullableGroups<Groups extends Record<string, TObject>>(groups: Groups) {
+  // Object.fromEntries loses the link between each key and its schema type.
+  return Object.fromEntries(
+    Object.entries(groups).map(([key, schema]) => [key, nullableGroup(schema)]),
+  ) as { [Key in keyof Groups]: ReturnType<typeof nullableGroup<Groups[Key]["properties"]>> };
+}
 
-export const SequenceLifelineStylePatchSchema = Type.Object({
-  stroke: NullableString(),
-  dash: NullableNumber(),
-  opacity: NullableNumber(),
-}, { additionalProperties: false });
+const patchGroups = nullableGroups(styleGroupSchemas);
 
-export const SequenceMessageStylePatchSchema = Type.Object({
-  stroke: NullableString(),
-  text: NullableString(),
-  labelGap: NullableNumber(),
-  opacity: NullableNumber(),
-}, { additionalProperties: false });
-
-export const SequenceActivationStylePatchSchema = Type.Object({
-  fill: NullableString(),
-  stroke: NullableString(),
-  width: NullableNumber(),
-  opacity: NullableNumber(),
-}, { additionalProperties: false });
-
-export const SequenceFragmentStylePatchSchema = Type.Object({
-  stroke: NullableString(),
-  labelFill: NullableString(),
-  labelText: NullableString(),
-  bodyOpacity: NullableNumber(),
-  padding: NullableNumber(),
-}, { additionalProperties: false });
-
-export const SequenceNoteStylePatchSchema = Type.Object({
-  fill: NullableString(),
-  stroke: NullableString(),
-  text: NullableString(),
-  padding: NullableNumber(),
-  opacity: NullableNumber(),
-}, { additionalProperties: false });
+export const SequenceSurfaceStylePatchSchema = patchGroups.surface.anyOf[0];
+export const SequenceParticipantStylePatchSchema = patchGroups.participant.anyOf[0];
+export const SequenceLifelineStylePatchSchema = patchGroups.lifeline.anyOf[0];
+export const SequenceMessageStylePatchSchema = patchGroups.message.anyOf[0];
+export const SequenceActivationStylePatchSchema = patchGroups.activation.anyOf[0];
+export const SequenceFragmentStylePatchSchema = patchGroups.fragment.anyOf[0];
+export const SequenceNoteStylePatchSchema = patchGroups.note.anyOf[0];
 
 export const SequenceStylePatchSchema = Type.Object({
-  accent: NullableString(),
-  fragmentAccent: NullableString(),
-  participantFill: NullableString(),
-  scale: NullableNumber(),
-  surface: nullableGroup(SequenceSurfaceStylePatchSchema),
-  participant: nullableGroup(SequenceParticipantStylePatchSchema),
-  lifeline: nullableGroup(SequenceLifelineStylePatchSchema),
-  message: nullableGroup(SequenceMessageStylePatchSchema),
-  activation: nullableGroup(SequenceActivationStylePatchSchema),
-  fragment: nullableGroup(SequenceFragmentStylePatchSchema),
-  note: nullableGroup(SequenceNoteStylePatchSchema),
+  ...nullableFields(styleShortcutSchema).properties,
+  ...patchGroups,
 }, {
   additionalProperties: false,
   description: "Style patch deep-merged one level into the document style. Element groups (surface, participant, lifeline, message, activation, fragment, note) merge per-field; the shortcut fields (accent, fragmentAccent, participantFill, scale) merge as before. null clears a field or a whole group; omitted fields are preserved.",

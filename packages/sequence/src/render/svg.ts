@@ -342,3 +342,10 @@ export function wrapSequenceSvg(
     "</svg>",
   ].join("");
 }
+
+export function renderStandaloneSequenceSvg(
+  document: SequenceDocument,
+  layout: SequenceLayout,
+): string {
+  return wrapSequenceSvg(document, layout, renderSequenceSvgContents(document, layout));
+}

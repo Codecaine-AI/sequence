@@ -8,7 +8,7 @@ import {
   type SequenceMeasureInput,
 } from "../text";
 import { sequenceStyleToCssVars } from "../theme";
-import { renderSequenceSvgContents, wrapSequenceSvg } from "./svg";
+import { renderSequenceSvgContents, renderStandaloneSequenceSvg } from "./svg";
 
 export interface SequenceDiagramProps {
   document: SequenceDocument;
@@ -67,6 +67,5 @@ export function renderSequenceSvgString(
   document: SequenceDocument,
   measure?: SequenceMeasureInput,
 ): string {
-  const layout = layoutSequence(document, measure);
-  return wrapSequenceSvg(document, layout, renderSequenceSvgContents(document, layout));
+  return renderStandaloneSequenceSvg(document, layoutSequence(document, measure));
 }

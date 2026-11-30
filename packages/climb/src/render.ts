@@ -6,7 +6,7 @@ import { chromium, type Browser } from "playwright";
 // This checkout's sequence package, by relative path (see paths.ts).
 import { parseSequenceProgram, serializeSequenceProgram } from "../../sequence/src/language/index.ts";
 import { layoutSequence } from "../../sequence/src/layout.ts";
-import { renderSequenceSvgContents, wrapSequenceSvg } from "../../sequence/src/render/svg.ts";
+import { renderStandaloneSequenceSvg } from "../../sequence/src/render/svg.ts";
 import { validateSequenceDocument, type SequenceDocument, type SequenceItem } from "../../sequence/src/schema.ts";
 import { SEQUENCE_THEME_DEFAULTS, sequenceThemeCssVars } from "../../sequence/src/theme.ts";
 import { runLints } from "./lints.ts";
@@ -84,7 +84,7 @@ async function renderBrief({ entry, runDir, browser, fontFaces }: { entry: Round
   const reparsed = parseSequenceProgram(program);
   const lints = await runLints(sequence);
   const layout = layoutSequence(sequence);
-  const svg = wrapSequenceSvg(sequence, layout, renderSequenceSvgContents(sequence, layout));
+  const svg = renderStandaloneSequenceSvg(sequence, layout);
   await writeFile(join(dir, "program.txt"), program);
   await writeFile(join(dir, "diagram.svg"), svg);
 

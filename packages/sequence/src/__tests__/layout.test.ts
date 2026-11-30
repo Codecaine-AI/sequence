@@ -309,6 +309,35 @@ describe("layoutSequence", () => {
     expect(calleeBars(layout)[0]!.endMessageId).toBe("m5");
   });
 
+  test("keeps the Service activation open through a Peer return to the same caller", () => {
+    const parsed = parseSequenceProgram(`participant 1 text=Caller
+participant 2 text=Service
+participant 3 text=Peer
+seq
+  1 > 2 text=Request
+  3 --> 1 text=PeerReply
+  2 --> 1 text=ServiceReply`);
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.errors));
+
+    const layout = layoutSequence(parsed.document);
+    const call = layout.messages.find(({ text }) => text === "Request");
+    const serviceReply = layout.messages.find(({ text }) => text === "ServiceReply");
+    if (!call || !serviceReply) throw new Error("The layout must include the request and Service reply");
+
+    const bar = layout.activations.find(({ startMessageId, participantId }) =>
+      startMessageId === call.id && participantId === call.to,
+    );
+    if (!bar) throw new Error("The request must open a Service activation");
+
+    expect({
+      endMessageId: bar.endMessageId,
+      bottom: bar.rect.y + bar.rect.height,
+    }).toEqual({
+      endMessageId: serviceReply.id,
+      bottom: serviceReply.y,
+    });
+  });
+
   test("closes an outer activation from a return inside a nested fragment operand", () => {
     const layout = layoutSequence(documentWith([
       { kind: "message", id: "call", from: "p1", to: "p2", line: "sync", text: "begin" },

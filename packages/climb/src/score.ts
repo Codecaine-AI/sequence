@@ -223,7 +223,11 @@ async function roundDrawDirs(dir: string): Promise<string[]> {
  * a comma list of score folders (one draw each), or one score folder (a round of one draw).
  */
 export async function loadScoreRound({ spec, judges }: { spec: string; judges: readonly string[] }): Promise<ScoreRound> {
-  const parts = spec.split(",").map((part) => resolve(part.trim())).filter((part) => part.length > 0);
+  const parts = spec.split(",").map((part) => {
+    const folder = part.trim();
+    if (!folder) throw new Error("--scores needs a folder for each draw. Use . for the working directory.");
+    return resolve(folder);
+  });
   if (parts.length === 1) {
     const drawDirs = await roundDrawDirs(parts[0]!);
     if (drawDirs.length > 0) {

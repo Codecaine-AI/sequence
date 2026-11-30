@@ -994,6 +994,10 @@ function computeLayout(
     return { row, endY: top + bandHeight };
   };
 
+  /** Bottom of a message's own row band. */
+  const rowBandEnd = (row: SequenceMessageLayout): number =>
+    row.y + (row.from === row.to ? rowHeight : rowHeight / 2);
+
   const makeMessage = (message: SequenceMessage, top: number, depth: number): {
     row: SequenceMessageLayout;
     endY: number;
@@ -1002,7 +1006,6 @@ function computeLayout(
     // A self-call's label sits beside its loop, not above it, so the loop
     // starts near the top of its band instead of half a row down.
     const loopTop = Math.min(rowHeight / 2, unit(SEQUENCE_LAYOUT.GRID));
-    const bandHeight = self ? loopTop + rowHeight : rowHeight;
     const y = top + (self ? loopTop : rowHeight / 2);
     const x1 = participantX(message.from);
     const x2 = participantX(message.to);
@@ -1037,7 +1040,7 @@ function computeLayout(
       row.y2 = y + rowHeight / 2;
     }
     keepTextInsideLeftBound(row.label, row.text, messageFont);
-    return { row, endY: top + bandHeight };
+    return { row, endY: rowBandEnd(row) };
   };
 
   const collectParticipantIds = (fragment: SequenceFragment): string[] => {
@@ -1357,10 +1360,6 @@ function computeLayout(
     activation.rect.height = Math.max(unit(1), endY - activation.rect.y);
     activation.endMessageId = endMessageId;
   };
-
-  /** Bottom of a message's own row band. */
-  const rowBandEnd = (row: SequenceMessageLayout): number =>
-    row.y + (row.from === row.to ? rowHeight : rowHeight / 2);
 
   /**
    * In an operand that does not return a bar opened above its frame, the bar

@@ -1506,8 +1506,7 @@ seq
     expect(frame.x + frame.width).toBeLessThan(service.header.x + service.header.width);
   });
 
-  test("an inherited activation filling a row band leaves 12 px before the operand divider", () => {
-    const rowGap = 80;
+  test.each([80, 50.1])("an inherited activation filling a row band leaves 12 px before the operand divider at row gap %s", (rowGap) => {
     const layout = layoutSequence(documentWith([
       { kind: "message", id: "call", from: "p1", to: "p2", line: "sync", text: "Call" },
       {
@@ -1531,8 +1530,8 @@ seq
       && rect.y <= send.y && rect.y + rect.height >= send.y)!;
     const bottom = piece.rect.y + piece.rect.height;
 
-    expect(bottom).toBe(send.y + rowGap / 2);
-    expect(divider - bottom).toBe(12);
+    expect(bottom).toBeCloseTo(send.y + rowGap / 2, 9);
+    expect(divider - bottom).toBeCloseTo(12, 9);
   });
 
   test("operand dividers keep clearance from surrounding operand contents", () => {

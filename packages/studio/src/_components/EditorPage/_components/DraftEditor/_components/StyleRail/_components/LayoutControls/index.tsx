@@ -95,7 +95,7 @@ export function LayoutControls({ style, onPatch }: LayoutControlsProps) {
         title="Lifelines"
       >
         <SliderRow
-          effective={DEFAULT_MESSAGE_LABEL_GAP}
+          effective={6}
           format={(value) => (value === 0 ? "solid" : px(value))}
           label="Dash"
           max={24}
@@ -113,7 +113,7 @@ export function LayoutControls({ style, onPatch }: LayoutControlsProps) {
         title="Messages"
       >
         <SliderRow
-          effective={6}
+          effective={DEFAULT_MESSAGE_LABEL_GAP}
           format={px}
           label="Label gap"
           max={32}

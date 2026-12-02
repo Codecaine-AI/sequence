@@ -1,7 +1,7 @@
 import { Type, type Static } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import { SequenceStyleSchema } from "./style-schema";
-import { Schema } from "effect"
+import { Data, Effect, Schema } from "effect"
 
 export const ParticipantKind = Schema.Literals(["actor", "participant"])
 export type ParticipantKind = typeof ParticipantKind.Type
@@ -31,13 +31,11 @@ export type SequenceMessage = typeof SequenceMessage.Type
 export const FragmentOp = Schema.Literals(["alt", "opt", "loop"])
 export type FragmentOp = typeof FragmentOp.Type
 
-// TODO(port:S-STRUCT) SequenceOperand stays a TypeScript type: it is part of a reference cycle, and a recursive Schema needs a typed Schema.suspend.
 export interface SequenceOperand {
   guard?: string;
   items: SequenceItem[];
 }
 
-// TODO(port:S-STRUCT) SequenceFragment stays a TypeScript type: it is part of a reference cycle, and a recursive Schema needs a typed Schema.suspend.
 export interface SequenceFragment {
   kind: "fragment";
   id: string;
@@ -57,7 +55,6 @@ export const SequenceNote = Schema.Struct({
 })
 export type SequenceNote = typeof SequenceNote.Type
 
-// TODO(port:S-ALIAS) SequenceItem stays a TypeScript type: it is part of a reference cycle, and a recursive Schema needs a typed Schema.suspend.
 export type SequenceItem = SequenceMessage | SequenceFragment | SequenceNote;
 
 /** Whole-diagram surface. Numeric fields are px (at scale = 1). */
@@ -145,7 +142,6 @@ export const SequenceStyle = Schema.Struct({
 })
 export type SequenceStyle = typeof SequenceStyle.Type
 
-// TODO(port:S-STRUCT) SequenceDocument stays a TypeScript type: it uses SequenceItem, which stays a TypeScript type.
 export interface SequenceDocument {
   version: 1;
   id: string;
@@ -310,9 +306,24 @@ export function validateSequenceDocument(value: unknown): { ok: boolean; errors:
   return { ok: errors.length === 0, errors };
 }
 
-export function assertSequenceDocument(value: unknown): asserts value is SequenceDocument {
+/** A value that is not a valid SequenceDocument. `errors` holds one line per problem. */
+export class InvalidSequenceDocument extends Data.TaggedError("InvalidSequenceDocument")<{
+  readonly message: string;
+  readonly errors: ReadonlyArray<string>;
+}> {}
+
+/** Checks an unknown value as a SequenceDocument, or fails with InvalidSequenceDocument. */
+export const decodeSequenceDocument = (value: unknown): Effect.Effect<SequenceDocument, InvalidSequenceDocument> => {
   const result = validateSequenceDocument(value);
-  if (!result.ok) {
-    throw new TypeError(`Invalid SequenceDocument:\n${result.errors.join("\n")}`);
-  }
+  return result.ok
+    ? Effect.succeed(value as SequenceDocument)
+    : Effect.fail(new InvalidSequenceDocument({
+      message: `Invalid SequenceDocument:\n${result.errors.join("\n")}`,
+      errors: result.errors,
+    }));
+};
+
+/** Asserts a SequenceDocument for sync callers. It throws InvalidSequenceDocument. */
+export function assertSequenceDocument(value: unknown): asserts value is SequenceDocument {
+  Effect.runSync(decodeSequenceDocument(value));
 }

@@ -123,12 +123,11 @@ export const SeqTextAnchor = Schema.Struct({
 })
 export type SeqTextAnchor = typeof SeqTextAnchor.Type
 
-// TODO(port:S-STRUCT) SequenceParticipantLayout stays a TypeScript type: it uses `SequenceParticipant["kind"]`, which has no exact Schema.
 export interface SequenceParticipantLayout {
   id: string;
   name: string;
-  label?: string;
-  stereotype?: string;
+  label?: string | undefined;
+  stereotype?: string | undefined;
   kind: SequenceParticipant["kind"];
   /** Lifeline center; `centerX` is retained as the more explicit alias. */
   x: number;
@@ -136,7 +135,7 @@ export interface SequenceParticipantLayout {
   header: SeqRect;
   actor: boolean;
   labelAnchor: SeqTextAnchor;
-  stereotypeAnchor?: SeqTextAnchor;
+  stereotypeAnchor?: SeqTextAnchor | undefined;
 }
 
 export const SequenceLifelineSegment = Schema.Struct({
@@ -154,7 +153,6 @@ const SequenceRowBase = Schema.Struct({
 })
 type SequenceRowBase = typeof SequenceRowBase.Type
 
-// TODO(port:S-STRUCT) SequenceMessageLayout stays a TypeScript type: it uses the imported type MessageLine.
 export interface SequenceMessageLayout extends SequenceRowBase {
   kind: "message";
   from: string;
@@ -165,7 +163,7 @@ export interface SequenceMessageLayout extends SequenceRowBase {
   y1: number;
   x2: number;
   y2: number;
-  selfLoop?: SeqPoint[];
+  selfLoop?: SeqPoint[] | undefined;
   label: SeqTextAnchor;
   /**
    * The label's measured text box plus {@link LABEL_BOX_PAD}. The renderer
@@ -176,7 +174,7 @@ export interface SequenceMessageLayout extends SequenceRowBase {
 
 export const SequenceFragmentGuardLayout = Schema.Struct({
   operand: Schema.mutableKey(Schema.Number),
-  guard: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  guard: Schema.mutableKey(Schema.optional(Schema.String)),
   /** Already bracketed for direct SVG rendering. */
   label: Schema.mutableKey(Schema.String),
   anchor: Schema.mutableKey(SeqTextAnchor),
@@ -185,7 +183,6 @@ export const SequenceFragmentGuardLayout = Schema.Struct({
 })
 export type SequenceFragmentGuardLayout = typeof SequenceFragmentGuardLayout.Type
 
-// TODO(port:S-STRUCT) SequenceFragmentLayout stays a TypeScript type: it uses the imported type FragmentOp.
 export interface SequenceFragmentLayout extends SequenceRowBase {
   kind: "fragment";
   op: FragmentOp;
@@ -198,7 +195,6 @@ export interface SequenceFragmentLayout extends SequenceRowBase {
   participantIds: string[];
 }
 
-// TODO(port:S-STRUCT) SequenceNoteLayout stays a TypeScript type: it uses the imported type NoteSide.
 export interface SequenceNoteLayout extends SequenceRowBase {
   kind: "note";
   anchorId: string;
@@ -233,7 +229,6 @@ export const SequenceTitleLayout = Schema.Struct({
 })
 export type SequenceTitleLayout = typeof SequenceTitleLayout.Type
 
-// TODO(port:S-ALIAS) SequenceLayoutRow stays a TypeScript type: it uses SequenceMessageLayout, which stays a TypeScript type.
 export type SequenceLayoutRow =
   | SequenceMessageLayout
   | SequenceFragmentLayout
@@ -244,16 +239,15 @@ export const SequenceActivationLayout = Schema.Struct({
   level: Schema.mutableKey(Schema.Number),
   rect: Schema.mutableKey(SeqRect),
   startMessageId: Schema.mutableKey(Schema.String),
-  endMessageId: Schema.mutableKey(Schema.optionalKey(Schema.String))
+  endMessageId: Schema.mutableKey(Schema.optional(Schema.String))
 })
 export type SequenceActivationLayout = typeof SequenceActivationLayout.Type
 
-// TODO(port:S-STRUCT) SequenceLayout stays a TypeScript type: it uses SequenceParticipantLayout, which stays a TypeScript type.
 export interface SequenceLayout {
   width: number;
   height: number;
   scale: number;
-  title?: SequenceTitleLayout;
+  title?: SequenceTitleLayout | undefined;
   participants: SequenceParticipantLayout[];
   participantFooters: SequenceParticipantLayout[];
   lifelines: SequenceLifelineSegment[];
@@ -264,13 +258,11 @@ export interface SequenceLayout {
   activations: SequenceActivationLayout[];
 }
 
-// TODO(port:S-STRUCT) ScopeMessageEvent stays a TypeScript type: it uses SequenceMessageLayout, which stays a TypeScript type.
 interface ScopeMessageEvent {
   type: "message";
   row: SequenceMessageLayout;
 }
 
-// TODO(port:S-STRUCT) ScopeFragmentEvent stays a TypeScript type: it uses SequenceFragmentLayout, which stays a TypeScript type.
 interface ScopeFragmentEvent {
   type: "fragment";
   frame: SequenceFragmentLayout;
@@ -279,7 +271,6 @@ interface ScopeFragmentEvent {
   operandTops: number[];
 }
 
-// TODO(port:S-ALIAS) ScopeEvent stays a TypeScript type: it uses ScopeMessageEvent, which stays a TypeScript type.
 type ScopeEvent = ScopeMessageEvent | ScopeFragmentEvent;
 
 function implicitElse(fragment: SequenceFragment, index: number): boolean {
@@ -308,24 +299,22 @@ function visitParticipantIds(items: SequenceItem[], visit: (id: string) => void)
   }
 }
 
-// TODO(port:S-STRUCT) LayoutScope stays a TypeScript type: it uses ScopeEvent, which stays a TypeScript type.
 interface LayoutScope {
   endY: number;
   events: ScopeEvent[];
 }
 
-// TODO(port:S-STRUCT) MutableActivation stays a TypeScript type: it uses SequenceMessageLayout, which stays a TypeScript type.
 interface MutableActivation {
   participantId: string;
-  callerId?: string;
+  callerId?: string | undefined;
   level: number;
   rect: SeqRect;
   startMessageId: string;
-  endMessageId?: string;
+  endMessageId?: string | undefined;
   /**
    * Last row covered by a callee bar for a sync call with no matching return.
    */
-  shortEndRow?: SequenceMessageLayout;
+  shortEndRow?: SequenceMessageLayout | undefined;
   /** Frames this bar enters and ends inside, outermost last-recorded. */
   cuts: ActivationCut[];
 }
@@ -342,7 +331,6 @@ const ActivationCut = Schema.Struct({
 })
 type ActivationCut = typeof ActivationCut.Type
 
-// TODO(port:S-STRUCT) CallerTurn stays a TypeScript type: it uses SequenceMessageLayout, which stays a TypeScript type.
 /**
  * A turn of a participant that no call holds active: it starts at an async
  * message the participant receives, or at its first send, and lasts until
@@ -540,7 +528,6 @@ export function layoutSequence(
     : pass.layout;
 }
 
-// TODO(port:S-STRUCT) LayoutHints stays a TypeScript type: it uses the generic type `ReadonlySet<string>`.
 /** Results of an earlier pass that a later pass lays out around. */
 interface LayoutHints {
   /** Non-sync rows at frame edges where an activation ends at the band bottom. */
@@ -565,7 +552,6 @@ const NO_HINTS: LayoutHints = {
   notesBesideBars: new Set(),
 };
 
-// TODO(port:S-STRUCT) LayoutPass stays a TypeScript type: it extends the generic type `Omit<LayoutHints, "titleLineCount">`.
 interface LayoutPass extends Omit<LayoutHints, "titleLineCount"> {
   layout: SequenceLayout;
 }
@@ -1806,7 +1792,7 @@ function computeLayout(
     anchor: SeqTextAnchor,
     text: string,
     font: SeqFont,
-    limits: { minTop?: number; bottom?: number } = {},
+    limits: { minTop?: number | undefined; bottom?: number | undefined } = {},
   ): SeqRect => {
     if (singleLineText(text) === "") return { x: anchor.x, y: anchor.y, width: 0, height: 0 };
     const { left, right } = horizontalTextBounds(anchor, safeMeasure(text, font));

@@ -16,6 +16,8 @@ import { flat, type BaseTokenPath } from "@codecaine-ai/design-system";
 import { measureWidth, onBackendChange, wrapText, type FontSpec } from "@codecaine-ai/text-measure";
 import { Schema } from "effect"
 
+import { invariant } from "./lib/invariant";
+
 export const SeqFont = Schema.Struct({
   /** CSS px, already multiplied by the document scale. */
   size: Schema.mutableKey(Schema.Number),
@@ -44,7 +46,6 @@ export type SequenceTextMeasure = (text: string, font: SeqFont) => number;
  */
 export type SequenceTextWrap = (text: string, font: SeqFont, maxWidth: number) => string[];
 
-// TODO(port:S-STRUCT) SequenceTextMetrics stays a TypeScript type: it uses SequenceTextMeasure, which stays a TypeScript type.
 /**
  * Host-supplied text metrics, replacing the default text-measure widths.
  * Without `wrap`, layout wraps notes and titles greedily over `measure`.
@@ -54,7 +55,6 @@ export interface SequenceTextMetrics {
   wrap?: SequenceTextWrap;
 }
 
-// TODO(port:S-ALIAS) SequenceMeasureInput stays a TypeScript type: it uses SequenceTextMeasure, which stays a TypeScript type.
 /** What layout and the render surfaces accept: a bare measurer or a metrics object. */
 export type SequenceMeasureInput = SequenceTextMeasure | SequenceTextMetrics;
 
@@ -76,7 +76,7 @@ export type SequenceTextStyle = typeof SequenceTextStyle.Type
 function tokenPx(path: BaseTokenPath): number {
   const value = String(flat.base[path]);
   const match = /^(\d+(?:\.\d+)?)px$/.exec(value);
-  if (!match) throw new Error(`@codecaine-ai/sequence: token ${path} is "${value}", not a px size`);
+  invariant(match, `@codecaine-ai/sequence: token ${path} is "${value}", not a px size`);
   return Number(match[1]);
 }
 
@@ -269,7 +269,6 @@ function wrapTextGreedy(
   return lines;
 }
 
-// TODO(port:S-STRUCT) ResolvedSequenceTextMetrics stays a TypeScript type: it uses SequenceTextMeasure, which stays a TypeScript type.
 /** Normalized, failure-tolerant metrics consumed by layout. */
 export interface ResolvedSequenceTextMetrics {
   /** Width of a single-line label as drawn: measures {@link singleLineText} of `text`. */

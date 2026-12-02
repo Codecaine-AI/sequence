@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   assertSequenceDocument,
+  InvalidSequenceDocument,
   validateSequenceDocument,
 } from "../schema";
 import { combinedFragments, loginFlow, minimal } from "../fixtures";
@@ -52,7 +53,7 @@ describe("SequenceDocument schema", () => {
     const result = validateSequenceDocument(malformed);
     expect(result.ok).toBe(false);
     expect(result.errors.length).toBeGreaterThanOrEqual(3);
-    expect(() => assertSequenceDocument(malformed)).toThrow(TypeError);
+    expect(() => assertSequenceDocument(malformed)).toThrow(InvalidSequenceDocument);
   });
 
   test("rejects invalid references and fragment operand shapes", () => {

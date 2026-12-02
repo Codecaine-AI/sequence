@@ -10,7 +10,6 @@ import { Schema } from "effect"
 export const FixtureKey = Schema.Literals(["login-flow", "combined-fragments", "minimal"])
 export type FixtureKey = typeof FixtureKey.Type
 
-// TODO(port:S-STRUCT) StudioFixture stays a TypeScript type: it uses the imported type SequenceDocument.
 export type StudioFixture = {
   key: FixtureKey;
   label: string;

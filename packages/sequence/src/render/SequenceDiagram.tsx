@@ -12,14 +12,14 @@ import { renderSequenceSvgContents, renderStandaloneSequenceSvg } from "./svg";
 
 export interface SequenceDiagramProps {
   document: SequenceDocument;
-  className?: string;
+  className?: string | undefined;
   /**
    * Text metrics for layout: a bare measurer or `{ measure, wrap? }`.
    * Defaults to `@codecaine-ai/text-measure`; the diagram lays out again
    * whenever its backend changes (for example once `useBrowserFonts()` has
    * loaded the bundled fonts).
    */
-  measure?: SequenceMeasureInput;
+  measure?: SequenceMeasureInput | undefined;
 }
 
 export function SequenceDiagram({ document, className, measure }: SequenceDiagramProps) {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { flat } from "@codecaine-ai/design-system";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 
 import {
   SEQUENCE_LAYOUT,
@@ -89,8 +89,8 @@ describe("sequence text measurement", () => {
       ],
       style: { scale: 1.5 },
     };
-    const { container } = render(<SequenceViewer document={doc} measure={measure} />);
-    const texts = [...container.querySelectorAll("text")];
+    // The viewer draws the same markup; a measurer is a function, so it is not a viewer prop.
+    const texts = [...svgElement(renderSequenceSvgString(doc, measure)).querySelectorAll("text")];
 
     expect(texts.length).toBeGreaterThanOrEqual(10);
     for (const text of texts) {
@@ -207,11 +207,12 @@ describe("sequence SVG rendering", () => {
     expect(renderSequenceSvgString(minimal)).toContain("request");
   });
 
-  test("each mounted viewer resolves its arrowhead to its own message color", () => {
+  test("each mounted viewer resolves its arrowhead to its own message color", async () => {
     const colors = ["#c02020", "#2050c0"];
     const { container } = render(<>{colors.map((stroke) =>
       <SequenceViewer key={stroke} document={{ ...minimal, style: { message: { stroke } } }} />
     )}</>);
+    await waitFor(() => expect(container.querySelectorAll("line[marker-end]").length).toBeGreaterThanOrEqual(2));
 
     const paints = [...container.querySelectorAll("svg")].map((svg) => {
       const arrow = svg.querySelector("line[marker-end]")!;
@@ -421,9 +422,10 @@ describe("sequence SVG rendering", () => {
     expect(lifelines).not.toContain("stroke-dasharray");
   });
 
-  test("SequenceViewer mounts as an accessible SVG", () => {
+  test("SequenceViewer mounts as an accessible SVG", async () => {
     render(<SequenceViewer document={loginFlow} className="fixture-viewer" />);
-    const diagram = screen.getByRole("img", { name: loginFlow.title ?? "Sequence diagram" });
+    const diagram = await screen.findByRole("img", { name: loginFlow.title ?? "Sequence diagram" });
+    await waitFor(() => expect(diagram.textContent).toContain("Login page"));
     expect(diagram.tagName.toLowerCase()).toBe("svg");
     expect(diagram.classList.contains("fixture-viewer")).toBe(true);
     expect(diagram.textContent).toContain("Login page");
@@ -431,8 +433,9 @@ describe("sequence SVG rendering", () => {
 });
 
 
-test("renders matching top and bottom participants, including actors", () => {
+test("renders matching top and bottom participants, including actors", async () => {
   const { container } = render(<SequenceViewer document={loginFlow} />);
+  await waitFor(() => expect(container.querySelector(".seq-participants")).not.toBeNull());
   const top = container.querySelectorAll(".seq-participants > .seq-participant");
   const bottom = container.querySelectorAll(".seq-participant-footers > .seq-participant");
   expect(bottom.length).toBe(top.length);

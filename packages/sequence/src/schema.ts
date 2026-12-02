@@ -151,6 +151,36 @@ export interface SequenceDocument {
   style: SequenceStyle;
 }
 
+/**
+ * The Effect Schemas of the recursive parts and of the whole document. Effect
+ * UI props take a SequenceDocument through `SequenceDocument`, so a document
+ * crosses a component boundary as Schema data. `validateSequenceDocument`
+ * stays the strict check for documents from outside (it also refuses unknown
+ * keys).
+ */
+export const SequenceOperand: Schema.Codec<SequenceOperand> = Schema.Struct({
+  guard: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  items: Schema.mutableKey(Schema.mutable(Schema.Array(Schema.suspend((): Schema.Codec<SequenceItem> => SequenceItem))))
+})
+
+export const SequenceFragment: Schema.Codec<SequenceFragment> = Schema.Struct({
+  kind: Schema.mutableKey(Schema.Literal("fragment")),
+  id: Schema.mutableKey(Schema.String),
+  op: Schema.mutableKey(FragmentOp),
+  operands: Schema.mutableKey(Schema.mutable(Schema.Array(SequenceOperand)))
+})
+
+export const SequenceItem: Schema.Codec<SequenceItem> = Schema.Union([SequenceMessage, SequenceFragment, SequenceNote])
+
+export const SequenceDocument: Schema.Codec<SequenceDocument> = Schema.Struct({
+  version: Schema.mutableKey(Schema.Literal(1)),
+  id: Schema.mutableKey(Schema.String),
+  title: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  participants: Schema.mutableKey(Schema.mutable(Schema.Array(SequenceParticipant))),
+  items: Schema.mutableKey(Schema.mutable(Schema.Array(SequenceItem))),
+  style: Schema.mutableKey(SequenceStyle)
+})
+
 export const ParticipantKindSchema = Type.Union([
   Type.Literal("actor"),
   Type.Literal("participant"),

@@ -27,7 +27,7 @@ import {
  * XML 1.0 forbids removed (a schema-valid document may contain them; drawn
  * labels already went through the same removal in `singleLineText`).
  */
-export function escapeXml(value: string): string {
+function escapeXml(value: string): string {
   return withoutXmlInvalid(value)
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -324,7 +324,7 @@ export function renderSequenceSvgContents(
   ].join("");
 }
 
-export function sequenceSvgStyleAttribute(document: SequenceDocument): string {
+function sequenceSvgStyleAttribute(document: SequenceDocument): string {
   return Object.entries(sequenceStyleToCssVars(document.style))
     .map(([name, value]) => `${name}: ${value}`)
     .join("; ");

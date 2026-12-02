@@ -1,8 +1,13 @@
 {
-  "lane": "effect",
-  "exclude": ["packages/climb", "packages/sequence/src/lib/invariant.ts"],
+  "lane": "all",
+  "exclude": [
+    "packages/climb",
+    "packages/sequence/src/lib/invariant.ts",
+    "packages/sequence/src/SequenceViewer.tsx"
+  ],
   "reason": {
     "packages/climb": "The quality-climb CLI is not a unit of batch 1.7. batches.json lists only packages/sequence and packages/studio for this repo.",
-    "packages/sequence/src/lib/invariant.ts": "The copy of @codecaine/invariant, the one module that may throw (plan question Q3)."
+    "packages/sequence/src/lib/invariant.ts": "The copy of @codecaine/invariant, the one module that may throw (plan question Q3).",
+    "packages/sequence/src/SequenceViewer.tsx": "The React mount entry of SequenceDiagram for the React hosts (docs-workbench, docs-framework). It is React by design and goes when the last React host flips."
   }
 }

@@ -1,5 +1,4 @@
 import { cssVarName, flat, type ThemeName, type ThemeTokenPath } from "@codecaine-ai/design-system";
-import type { CSSProperties } from "react";
 
 import type { SequenceStyle } from "./schema";
 
@@ -283,7 +282,7 @@ export function sequenceStyleToCssVars(style: SequenceStyle): Record<string, str
   return variables;
 }
 
-/** React-friendly equivalent of {@link sequenceStyleToCssVars}. */
-export function sequenceStyleToReactStyle(style: SequenceStyle): CSSProperties {
-  return sequenceStyleToCssVars(style) as CSSProperties;
+/** The same variables as {@link sequenceStyleToCssVars}, for a host's inline `style` object. */
+export function sequenceStyleToReactStyle(style: SequenceStyle): Readonly<Record<string, string>> {
+  return sequenceStyleToCssVars(style);
 }

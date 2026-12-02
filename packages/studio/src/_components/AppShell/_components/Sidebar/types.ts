@@ -1,34 +1,28 @@
-import type { AnchorHTMLAttributes, ElementType, ReactNode } from 'react';
-
-/** Props every nav link receives. A router adapter maps `href` to its own prop. */
-export type ShellLinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & { href: string };
-
-/** Renders nav links: `'a'` by default, or a router link adapter. */
-export type ShellLinkComponent = ElementType<ShellLinkProps>;
+import type { IconName } from "../../../../shared/_components/Icon"
 
 export type NavItemConfig = {
-  id: string;
-  label: string;
-  href: string;
+  id: string
+  label: string
+  href: string
   /** Required in practice for top-level items: the collapsed rail shows only icons. */
-  icon?: ReactNode;
+  icon?: IconName
   /** The exact current page: `aria-current="page"`. Set by `resolveNav`. */
-  current?: boolean;
+  current?: boolean
   /** Holds the current page below it: `data-active="true"`. Set by `resolveNav`. */
-  active?: boolean;
+  active?: boolean
   /** Draws a `.ds-sidebar-divider` after this item. */
-  dividerAfter?: boolean;
+  dividerAfter?: boolean
   /** Subnav. Rendered only while this item is current or active. */
-  children?: NavItemConfig[];
-};
+  children?: NavItemConfig[]
+}
 
 export type NavSection = {
-  id: string;
+  id: string
   /** Accessible name of the `<nav>`. */
-  label: string;
+  label: string
   /** Shows the label as a visible `.ds-nav-heading` (hidden in the rail). */
-  showHeading?: boolean;
+  showHeading?: boolean
   /** `'end'` pushes this nav to the bottom of the sidebar. */
-  placement?: 'start' | 'end';
-  items: NavItemConfig[];
-};
+  placement?: "start" | "end"
+  items: NavItemConfig[]
+}

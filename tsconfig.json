@@ -3,7 +3,8 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "resolveJsonModule": true,
-    "isolatedModules": true
+    "isolatedModules": true,
+    "types": ["bun"]
   },
   "include": ["packages/sequence/src", "packages/studio/src"],
   "exclude": ["**/node_modules", "**/dist"]

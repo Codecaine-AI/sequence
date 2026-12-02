@@ -14,6 +14,7 @@ import { markdownSection, renderDocPage, type DocPage } from "./index";
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 export const WRITING_GUIDE_FILE = join(REPO_ROOT, "packages/sequence/src/language/writing-guide.ts");
 
+// TODO(port:A-FN): renderWritingGuide: convertible: no await or throw in try, no runner in reach, no returned Promise
 /** The guide text from the grammar page and STATE.md of `repoRoot`. */
 export async function renderWritingGuide(repoRoot: string = REPO_ROOT): Promise<string> {
   const page = JSON.parse(await readFile(join(repoRoot, "docs/10-language/doc.json"), "utf8")) as DocPage;

@@ -14,16 +14,18 @@
 
 import { flat, type BaseTokenPath } from "@codecaine-ai/design-system";
 import { measureWidth, onBackendChange, wrapText, type FontSpec } from "@codecaine-ai/text-measure";
+import { Schema } from "effect"
 
-export interface SeqFont {
+export const SeqFont = Schema.Struct({
   /** CSS px, already multiplied by the document scale. */
-  size: number;
+  size: Schema.mutableKey(Schema.Number),
   /** CSS font-family stack as drawn; a measurer models its first family. */
-  family: string;
-  weight: "normal" | "bold" | number;
+  family: Schema.mutableKey(Schema.String),
+  weight: Schema.mutableKey(Schema.Union([Schema.Literal("normal"), Schema.Literal("bold"), Schema.Number])),
   /** Px between baselines, already scaled; set for the roles that wrap (note, title). */
-  lineHeight?: number;
-}
+  lineHeight: Schema.mutableKey(Schema.optionalKey(Schema.Number))
+})
+export type SeqFont = typeof SeqFont.Type
 
 /**
  * Width in px of `text` drawn as one line in `font`. Layout passes text
@@ -42,6 +44,7 @@ export type SequenceTextMeasure = (text: string, font: SeqFont) => number;
  */
 export type SequenceTextWrap = (text: string, font: SeqFont, maxWidth: number) => string[];
 
+// TODO(port:S-STRUCT) SequenceTextMetrics stays a TypeScript type: it uses SequenceTextMeasure, which stays a TypeScript type.
 /**
  * Host-supplied text metrics, replacing the default text-measure widths.
  * Without `wrap`, layout wraps notes and titles greedily over `measure`.
@@ -51,27 +54,23 @@ export interface SequenceTextMetrics {
   wrap?: SequenceTextWrap;
 }
 
+// TODO(port:S-ALIAS) SequenceMeasureInput stays a TypeScript type: it uses SequenceTextMeasure, which stays a TypeScript type.
 /** What layout and the render surfaces accept: a bare measurer or a metrics object. */
 export type SequenceMeasureInput = SequenceTextMeasure | SequenceTextMetrics;
 
 /** Every kind of text the renderer paints. */
-export type SequenceTextRole =
-  | "participant"
-  | "stereotype"
-  | "message"
-  | "note"
-  | "fragmentOp"
-  | "guard"
-  | "title";
+export const SequenceTextRole = Schema.Literals(["participant", "stereotype", "message", "note", "fragmentOp", "guard", "title"])
+export type SequenceTextRole = typeof SequenceTextRole.Type
 
-export interface SequenceTextStyle {
+export const SequenceTextStyle = Schema.Struct({
   /** Base px at scale = 1. */
-  readonly size: number;
+  size: Schema.Number,
   /** Numeric CSS font weight. */
-  readonly weight: number;
+  weight: Schema.Number,
   /** Base px between baselines when the role wraps onto several lines. */
-  readonly lineHeight?: number;
-}
+  lineHeight: Schema.optionalKey(Schema.Number)
+})
+export type SequenceTextStyle = typeof SequenceTextStyle.Type
 
 /** A design-system px token as a number: "12px" is 12. */
 function tokenPx(path: BaseTokenPath): number {
@@ -270,6 +269,7 @@ function wrapTextGreedy(
   return lines;
 }
 
+// TODO(port:S-STRUCT) ResolvedSequenceTextMetrics stays a TypeScript type: it uses SequenceTextMeasure, which stays a TypeScript type.
 /** Normalized, failure-tolerant metrics consumed by layout. */
 export interface ResolvedSequenceTextMetrics {
   /** Width of a single-line label as drawn: measures {@link singleLineText} of `text`. */

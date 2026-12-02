@@ -1,13 +1,15 @@
 import type { SequenceDocument, SequenceItem, SequenceMessage } from "../schema";
+import { Schema } from "effect"
 
 /** One lint finding. Lints only report: they never change the document. */
-export interface SequenceLintResult {
-  rule: string;
-  severity: "error" | "warning" | "info";
-  message: string;
+export const SequenceLintResult = Schema.Struct({
+  rule: Schema.mutableKey(Schema.String),
+  severity: Schema.mutableKey(Schema.Literals(["error", "warning", "info"])),
+  message: Schema.mutableKey(Schema.String),
   /** Item or participant id the finding points at, when it has one. */
-  target?: string;
-}
+  target: Schema.mutableKey(Schema.optionalKey(Schema.String))
+})
+export type SequenceLintResult = typeof SequenceLintResult.Type
 
 /** A message that crosses this many other lifelines or more is reported. */
 export const CROSSED_COLUMNS_LIMIT = 2;

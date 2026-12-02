@@ -1,35 +1,43 @@
 import { Type, type Static } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import { SequenceStyleSchema } from "./style-schema";
+import { Schema } from "effect"
 
-export type ParticipantKind = "actor" | "participant";
+export const ParticipantKind = Schema.Literals(["actor", "participant"])
+export type ParticipantKind = typeof ParticipantKind.Type
 
-export interface SequenceParticipant {
-  id: string;
-  name: string;
-  kind: ParticipantKind;
-  label?: string;
-  stereotype?: string;
-}
+export const SequenceParticipant = Schema.Struct({
+  id: Schema.mutableKey(Schema.String),
+  name: Schema.mutableKey(Schema.String),
+  kind: Schema.mutableKey(ParticipantKind),
+  label: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  stereotype: Schema.mutableKey(Schema.optionalKey(Schema.String))
+})
+export type SequenceParticipant = typeof SequenceParticipant.Type
 
-export type MessageLine = "sync" | "async" | "return";
+export const MessageLine = Schema.Literals(["sync", "async", "return"])
+export type MessageLine = typeof MessageLine.Type
 
-export interface SequenceMessage {
-  kind: "message";
-  id: string;
-  from: string;
-  to: string;
-  line: MessageLine;
-  text: string;
-}
+export const SequenceMessage = Schema.Struct({
+  kind: Schema.mutableKey(Schema.Literal("message")),
+  id: Schema.mutableKey(Schema.String),
+  from: Schema.mutableKey(Schema.String),
+  to: Schema.mutableKey(Schema.String),
+  line: Schema.mutableKey(MessageLine),
+  text: Schema.mutableKey(Schema.String)
+})
+export type SequenceMessage = typeof SequenceMessage.Type
 
-export type FragmentOp = "alt" | "opt" | "loop";
+export const FragmentOp = Schema.Literals(["alt", "opt", "loop"])
+export type FragmentOp = typeof FragmentOp.Type
 
+// TODO(port:S-STRUCT) SequenceOperand stays a TypeScript type: it is part of a reference cycle, and a recursive Schema needs a typed Schema.suspend.
 export interface SequenceOperand {
   guard?: string;
   items: SequenceItem[];
 }
 
+// TODO(port:S-STRUCT) SequenceFragment stays a TypeScript type: it is part of a reference cycle, and a recursive Schema needs a typed Schema.suspend.
 export interface SequenceFragment {
   kind: "fragment";
   id: string;
@@ -37,95 +45,107 @@ export interface SequenceFragment {
   operands: SequenceOperand[];
 }
 
-export type NoteSide = "left" | "right" | "over";
+export const NoteSide = Schema.Literals(["left", "right", "over"])
+export type NoteSide = typeof NoteSide.Type
 
-export interface SequenceNote {
-  kind: "note";
-  id: string;
-  anchor: string;
-  side: NoteSide;
-  text: string;
-}
+export const SequenceNote = Schema.Struct({
+  kind: Schema.mutableKey(Schema.Literal("note")),
+  id: Schema.mutableKey(Schema.String),
+  anchor: Schema.mutableKey(Schema.String),
+  side: Schema.mutableKey(NoteSide),
+  text: Schema.mutableKey(Schema.String)
+})
+export type SequenceNote = typeof SequenceNote.Type
 
+// TODO(port:S-ALIAS) SequenceItem stays a TypeScript type: it is part of a reference cycle, and a recursive Schema needs a typed Schema.suspend.
 export type SequenceItem = SequenceMessage | SequenceFragment | SequenceNote;
 
 /** Whole-diagram surface. Numeric fields are px (at scale = 1). */
-export interface SequenceSurfaceStyle {
-  background?: string;
-  margin?: number;
-  columnGap?: number;
-  rowGap?: number;
-}
+export const SequenceSurfaceStyle = Schema.Struct({
+  background: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  margin: Schema.mutableKey(Schema.optionalKey(Schema.Number)),
+  columnGap: Schema.mutableKey(Schema.optionalKey(Schema.Number)),
+  rowGap: Schema.mutableKey(Schema.optionalKey(Schema.Number))
+})
+export type SequenceSurfaceStyle = typeof SequenceSurfaceStyle.Type
 
 /** Participant header boxes. Numeric fields are px; opacity is 0..1. */
-export interface SequenceParticipantStyle {
-  fill?: string;
-  stroke?: string;
-  text?: string;
-  padding?: number;
-  cornerRadius?: number;
-  opacity?: number;
-}
+export const SequenceParticipantStyle = Schema.Struct({
+  fill: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  stroke: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  text: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  padding: Schema.mutableKey(Schema.optionalKey(Schema.Number)),
+  cornerRadius: Schema.mutableKey(Schema.optionalKey(Schema.Number)),
+  opacity: Schema.mutableKey(Schema.optionalKey(Schema.Number))
+})
+export type SequenceParticipantStyle = typeof SequenceParticipantStyle.Type
 
 /** Lifelines. `dash` is the px dash-pattern length (0 = solid). */
-export interface SequenceLifelineStyle {
-  stroke?: string;
-  dash?: number;
-  opacity?: number;
-}
+export const SequenceLifelineStyle = Schema.Struct({
+  stroke: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  dash: Schema.mutableKey(Schema.optionalKey(Schema.Number)),
+  opacity: Schema.mutableKey(Schema.optionalKey(Schema.Number))
+})
+export type SequenceLifelineStyle = typeof SequenceLifelineStyle.Type
 
 /** Message arrows and their labels. `labelGap` is px; opacity is 0..1. */
-export interface SequenceMessageStyle {
-  stroke?: string;
-  text?: string;
-  labelGap?: number;
-  opacity?: number;
-}
+export const SequenceMessageStyle = Schema.Struct({
+  stroke: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  text: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  labelGap: Schema.mutableKey(Schema.optionalKey(Schema.Number)),
+  opacity: Schema.mutableKey(Schema.optionalKey(Schema.Number))
+})
+export type SequenceMessageStyle = typeof SequenceMessageStyle.Type
 
 /** Activation bars. `width` is px; opacity is 0..1. */
-export interface SequenceActivationStyle {
-  fill?: string;
-  stroke?: string;
-  width?: number;
-  opacity?: number;
-}
+export const SequenceActivationStyle = Schema.Struct({
+  fill: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  stroke: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  width: Schema.mutableKey(Schema.optionalKey(Schema.Number)),
+  opacity: Schema.mutableKey(Schema.optionalKey(Schema.Number))
+})
+export type SequenceActivationStyle = typeof SequenceActivationStyle.Type
 
 /** Combined fragments. `padding` is px; bodyOpacity is a 0..1 tint. */
-export interface SequenceFragmentStyle {
-  stroke?: string;
-  labelFill?: string;
-  labelText?: string;
-  bodyOpacity?: number;
-  padding?: number;
-}
+export const SequenceFragmentStyle = Schema.Struct({
+  stroke: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  labelFill: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  labelText: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  bodyOpacity: Schema.mutableKey(Schema.optionalKey(Schema.Number)),
+  padding: Schema.mutableKey(Schema.optionalKey(Schema.Number))
+})
+export type SequenceFragmentStyle = typeof SequenceFragmentStyle.Type
 
 /** Notes. `padding` is px; opacity is 0..1. */
-export interface SequenceNoteStyle {
-  fill?: string;
-  stroke?: string;
-  text?: string;
-  padding?: number;
-  opacity?: number;
-}
+export const SequenceNoteStyle = Schema.Struct({
+  fill: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  stroke: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  text: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  padding: Schema.mutableKey(Schema.optionalKey(Schema.Number)),
+  opacity: Schema.mutableKey(Schema.optionalKey(Schema.Number))
+})
+export type SequenceNoteStyle = typeof SequenceNoteStyle.Type
 
 /**
  * Document style. The four shortcut fields are the coarse knobs and apply
  * first; per-element groups override them field by field.
  */
-export interface SequenceStyle {
-  accent?: string;
-  fragmentAccent?: string;
-  participantFill?: string;
-  scale?: number;
-  surface?: SequenceSurfaceStyle;
-  participant?: SequenceParticipantStyle;
-  lifeline?: SequenceLifelineStyle;
-  message?: SequenceMessageStyle;
-  activation?: SequenceActivationStyle;
-  fragment?: SequenceFragmentStyle;
-  note?: SequenceNoteStyle;
-}
+export const SequenceStyle = Schema.Struct({
+  accent: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  fragmentAccent: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  participantFill: Schema.mutableKey(Schema.optionalKey(Schema.String)),
+  scale: Schema.mutableKey(Schema.optionalKey(Schema.Number)),
+  surface: Schema.mutableKey(Schema.optionalKey(SequenceSurfaceStyle)),
+  participant: Schema.mutableKey(Schema.optionalKey(SequenceParticipantStyle)),
+  lifeline: Schema.mutableKey(Schema.optionalKey(SequenceLifelineStyle)),
+  message: Schema.mutableKey(Schema.optionalKey(SequenceMessageStyle)),
+  activation: Schema.mutableKey(Schema.optionalKey(SequenceActivationStyle)),
+  fragment: Schema.mutableKey(Schema.optionalKey(SequenceFragmentStyle)),
+  note: Schema.mutableKey(Schema.optionalKey(SequenceNoteStyle))
+})
+export type SequenceStyle = typeof SequenceStyle.Type
 
+// TODO(port:S-STRUCT) SequenceDocument stays a TypeScript type: it uses SequenceItem, which stays a TypeScript type.
 export interface SequenceDocument {
   version: 1;
   id: string;

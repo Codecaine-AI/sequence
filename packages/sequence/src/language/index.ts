@@ -12,6 +12,7 @@ import type {
   SequenceOperand,
   SequenceParticipant,
 } from "../schema";
+import { Schema } from "effect"
 
 export { WRITING_GUIDE } from "./writing-guide";
 
@@ -27,27 +28,32 @@ const MESSAGE_ARROWS = [
 ] as const satisfies readonly { line: MessageLine; token: string }[];
 const NOTE_SIDES = new Set(["over", "left", "right"] as const);
 
-export interface SequenceProgramError {
-  line: number;
-  message: string;
-}
+export const SequenceProgramError = Schema.Struct({
+  line: Schema.mutableKey(Schema.Number),
+  message: Schema.mutableKey(Schema.String)
+})
+export type SequenceProgramError = typeof SequenceProgramError.Type
 
+// TODO(port:S-ALIAS) ParseSequenceProgramResult stays a TypeScript type: it uses the imported type SequenceDocument.
 export type ParseSequenceProgramResult =
   | { ok: true; document: SequenceDocument }
   | { ok: false; errors: SequenceProgramError[] };
 
-interface SourceLine {
-  indent: number;
-  content: string;
-  line: number;
-}
+const SourceLine = Schema.Struct({
+  indent: Schema.mutableKey(Schema.Number),
+  content: Schema.mutableKey(Schema.String),
+  line: Schema.mutableKey(Schema.Number)
+})
+type SourceLine = typeof SourceLine.Type
 
-interface Cursor {
-  source: string;
-  offset: number;
-  line: number;
-}
+const Cursor = Schema.Struct({
+  source: Schema.mutableKey(Schema.String),
+  offset: Schema.mutableKey(Schema.Number),
+  line: Schema.mutableKey(Schema.Number)
+})
+type Cursor = typeof Cursor.Type
 
+// TODO(port:S-STRUCT) ParseState stays a TypeScript type: it uses the imported type SequenceParticipant.
 interface ParseState {
   errors: SequenceProgramError[];
   participants: SequenceParticipant[];
@@ -324,6 +330,7 @@ function parseElseHeader(line: SourceLine): string | undefined {
   return guard;
 }
 
+// TODO(port:S-STRUCT) ParsedItems stays a TypeScript type: it uses the imported type SequenceItem.
 interface ParsedItems {
   items: SequenceItem[];
   next: number;
@@ -574,10 +581,27 @@ export function serializeSequenceProgram(document: SequenceDocument): string {
 // docs-system page → Markdown. Unknown block types and attributes throw, so a
 // grammar page the renderer cannot carry fails the write instead of losing text.
 
-type Run = { insert: string; attributes?: Record<string, unknown> };
-type Cell = string | Run[];
-type Block = { id: string; type: string; props: Record<string, unknown>; text?: Run[]; children: string[] };
-export type DocPage = { title: string; root: string; blocks: Record<string, Block> };
+const Run = Schema.Struct({
+  insert: Schema.mutableKey(Schema.String),
+  attributes: Schema.mutableKey(Schema.optionalKey(Schema.Record(Schema.String, Schema.mutableKey(Schema.Unknown))))
+})
+type Run = typeof Run.Type
+const Cell = Schema.Union([Schema.String, Schema.mutable(Schema.Array(Run))])
+type Cell = typeof Cell.Type
+const Block = Schema.Struct({
+  id: Schema.mutableKey(Schema.String),
+  type: Schema.mutableKey(Schema.String),
+  props: Schema.mutableKey(Schema.Record(Schema.String, Schema.mutableKey(Schema.Unknown))),
+  text: Schema.mutableKey(Schema.optionalKey(Schema.mutable(Schema.Array(Run)))),
+  children: Schema.mutableKey(Schema.mutable(Schema.Array(Schema.String)))
+})
+type Block = typeof Block.Type
+export const DocPage = Schema.Struct({
+  title: Schema.mutableKey(Schema.String),
+  root: Schema.mutableKey(Schema.String),
+  blocks: Schema.mutableKey(Schema.Record(Schema.String, Schema.mutableKey(Block)))
+})
+export type DocPage = typeof DocPage.Type
 
 const codeSpan = (text: string): string => {
   const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map(run => run.length));

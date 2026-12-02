@@ -5,9 +5,12 @@ import {
   type SequenceDocument,
 } from "@codecaine-ai/sequence";
 import type { StudioDraft } from "./draft-store";
+import { Schema } from "effect"
 
-export type FixtureKey = "login-flow" | "combined-fragments" | "minimal";
+export const FixtureKey = Schema.Literals(["login-flow", "combined-fragments", "minimal"])
+export type FixtureKey = typeof FixtureKey.Type
 
+// TODO(port:S-STRUCT) StudioFixture stays a TypeScript type: it uses the imported type SequenceDocument.
 export type StudioFixture = {
   key: FixtureKey;
   label: string;

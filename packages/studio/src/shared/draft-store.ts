@@ -6,6 +6,7 @@ import type { SequenceDocument } from "@codecaine-ai/sequence";
  */
 const STORAGE_KEY = "sequence-studio-drafts";
 
+// TODO(port:S-STRUCT) StudioDraft stays a TypeScript type: it uses the imported type SequenceDocument.
 export type StudioDraft = {
   id: string;
   /** Absent on drafts created before Studio tracked reuse of draft IDs. */
@@ -15,6 +16,7 @@ export type StudioDraft = {
   document: SequenceDocument;
 };
 
+// TODO(port:S-ALIAS) DraftMap stays a TypeScript type: it uses StudioDraft, which stays a TypeScript type.
 type DraftMap = Record<string, StudioDraft>;
 
 function cloneDocument(document: SequenceDocument): SequenceDocument {
@@ -108,6 +110,7 @@ export function createDraft(
   return writeDrafts(drafts) ? cloneDraft(draft) : null;
 }
 
+// TODO(port:S-ALIAS) DraftIdentity stays a TypeScript type: it uses the generic type `Pick<StudioDraft, "id" | "generation">`.
 type DraftIdentity = Pick<StudioDraft, "id" | "generation">;
 
 function updateDraft(identity: DraftIdentity, patch: Partial<Pick<StudioDraft, "title" | "document">>): boolean {

@@ -330,6 +330,26 @@ function sequenceSvgStyleAttribute(document: SequenceDocument): string {
     .join("; ");
 }
 
+/** The root `<svg>` attributes of a diagram: its size, view box, accessible name and style variables. */
+export interface SequenceSvgFrame {
+  readonly width: string;
+  readonly height: string;
+  readonly viewBox: string;
+  readonly label: string;
+  readonly variables: Readonly<Record<string, string>>;
+}
+
+export function sequenceSvgFrame(document: SequenceDocument, layout: SequenceLayout): SequenceSvgFrame {
+  return {
+    // The on-page viewer writes the layout's numbers as they are; the standalone string rounds them.
+    width: String(layout.width),
+    height: String(layout.height),
+    viewBox: `0 0 ${layout.width} ${layout.height}`,
+    label: document.title ?? "Sequence diagram",
+    variables: sequenceStyleToCssVars(document.style),
+  };
+}
+
 function wrapSequenceSvg(
   document: SequenceDocument,
   layout: SequenceLayout,

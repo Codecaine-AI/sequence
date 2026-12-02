@@ -1,12 +1,15 @@
-import { Component, Mount, Subscription, UiSchema } from "@effect/ui"
+import { Component, Subscription, UiSchema, type View } from "@effect/ui"
 import { Html } from "@effect/ui/html"
 import { Context, Effect, Layer, Queue, Schema, Stream } from "effect"
 
-import { layoutSequence } from "../layout"
+import { layoutSequence, type SequenceLayout } from "../layout"
 import { SequenceDocument } from "../schema"
 import { onSequenceTextMetricsChange, sequenceTextMetricsVersion, type SequenceMeasureInput } from "../text"
-import { sequenceStyleToCssVars } from "../theme"
-import { renderSequenceSvgContents, renderStandaloneSequenceSvg } from "./svg"
+import { parseSvgMarkup, type SvgNode } from "./markup"
+import { renderSequenceSvgContents, renderStandaloneSequenceSvg, sequenceSvgFrame } from "./svg"
+
+/** How an on-page diagram sits in its box: as a block, never wider than it, at its own aspect ratio. */
+export const SEQUENCE_SVG_STYLE = { display: "block", maxWidth: "100%", height: "auto" } as const
 
 /**
  * The text-measure backend switches (fonts loaded, HarfBuzz ready). A layout
@@ -27,19 +30,24 @@ export class SequenceTextBackend extends Context.Service<SequenceTextBackend, {
   })
 }
 
-/**
- * Writes the diagram's SVG markup into its `<svg>` element, and again on each
- * change. The markup is a string from the same renderer as
- * `renderSequenceSvgString`, so the page and an export draw the same SVG.
- */
-export const DrawSequence = Mount.make(
-  "DrawSequence",
-  { args: { markup: Schema.String } },
-  (node: SVGSVGElement, _args, changes) =>
-    Stream.runForEach(changes, ({ markup }) => Effect.sync(() => {
-      node.innerHTML = markup
-    })).pipe(Effect.as(Component.noop)),
+/** The view of svg.ts markup: each element and text node, as the browser would parse it. */
+const SvgNodes = <M>(h: Html.H<M>, nodes: ReadonlyArray<SvgNode>): Array<View.Input<M>> =>
+  nodes.map((node) =>
+    typeof node === "string"
+      ? node
+      // h.el types its requirements as unknown, for any host element. These are
+      // plain SVG elements with attributes and text, which need no service.
+      : h.el(node.tag).attrs(node.attrs).children(...SvgNodes(h, node.children)) as View.Input<M>
   )
+
+/**
+ * The diagram's drawing, the children of its `<svg>`, built as elements from
+ * the same renderer as `renderSequenceSvgString`. The view builds it, so a
+ * change patches only the nodes that differ, in the render that caused it.
+ * `id` keeps the marker ids of two diagrams on one page apart.
+ */
+export const SequenceSvgContent = <M>(h: Html.H<M>, diagram: SequenceDocument, layout: SequenceLayout, id: string) =>
+  SvgNodes(h, parseSvgMarkup(renderSequenceSvgContents(diagram, layout, id)))
 
 export const SequenceDiagramProps = Schema.Struct({
   document: SequenceDocument,
@@ -82,19 +90,19 @@ export const SequenceDiagramNoDeps = SequenceDiagramDef.make({
   view: (h) => {
     const { document: diagram, className } = h.props
     const layout = layoutSequence(diagram)
-    // The marker ids are the instance's own, so two diagrams on one page keep their arrowheads.
-    const markup = renderSequenceSvgContents(diagram, layout, h.id("diagram"))
+    const frame = sequenceSvgFrame(diagram, layout)
     return h.svg
       .attr("xmlns", "http://www.w3.org/2000/svg")
       .class("sequence-diagram")
       .class(className)
       .attr("role", "img")
-      .attr("aria-label", diagram.title ?? "Sequence diagram")
-      .attr("width", String(layout.width))
-      .attr("height", String(layout.height))
-      .attr("viewBox", `0 0 ${layout.width} ${layout.height}`)
-      .style({ ...sequenceStyleToCssVars(diagram.style), display: "block", maxWidth: "100%", height: "auto" })
-      .onMount(DrawSequence({ markup }))
+      .attr("aria-label", frame.label)
+      .attr("width", frame.width)
+      .attr("height", frame.height)
+      .attr("viewBox", frame.viewBox)
+      .style({ ...frame.variables, ...SEQUENCE_SVG_STYLE })
+      // The marker ids are the instance's own, so two diagrams on one page keep their arrowheads.
+      .children(...SequenceSvgContent(h, diagram, layout, h.id("diagram")))
   }
 })
 

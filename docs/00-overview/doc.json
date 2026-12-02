@@ -93,7 +93,7 @@
       },
       "text": [
         {
-          "insert": "SequenceDocument (JSON source of truth)\n  │\n  ├─ serializeSequenceProgram ─→ disposable text projection\n  │                                  │\n  │                             whole-program agent rewrite\n  │                                  │\n  │                         parseSequenceProgram\n  │                                  │\n  │                    validated replacement structure\n  │                     + preserved document style/id\n  │                                  │\n  └────────────────────────────────────────┘\n                         │\n                   layoutSequence\n             deterministic geometry only\n                         │\n                    SVG rendering\n                         │\n          SequenceViewer / standalone SVG string"
+          "insert": "SequenceDocument (JSON source of truth)\n  │\n  ├─ serializeSequenceProgram ─→ disposable text projection\n  │                                  │\n  │                             whole-program agent rewrite\n  │                                  │\n  │                         parseSequenceProgram\n  │                                  │\n  │                    validated replacement structure\n  │                     + preserved document style/id\n  │                                  │\n  └────────────────────────────────────────┘\n                         │\n                   layoutSequence\n             deterministic geometry only\n                         │\n                    SVG rendering\n                         │\n          SequenceDiagram / standalone SVG string"
         }
       ],
       "children": []
@@ -207,25 +207,16 @@
           }
         },
         {
-          "insert": " when it also breaks lines. The same input threads through "
+          "insert": " when it also breaks lines. "
         },
         {
-          "insert": "SequenceViewer",
+          "insert": "layoutSequence",
           "attributes": {
             "code": true
           }
         },
         {
-          "insert": ", "
-        },
-        {
-          "insert": "SequenceDiagram",
-          "attributes": {
-            "code": true
-          }
-        },
-        {
-          "insert": ", and "
+          "insert": " and "
         },
         {
           "insert": "renderSequenceSvgString",
@@ -234,7 +225,16 @@
           }
         },
         {
-          "insert": ". "
+          "insert": " take this input. "
+        },
+        {
+          "insert": "SequenceDiagram",
+          "attributes": {
+            "code": true
+          }
+        },
+        {
+          "insert": " takes no measure input and always lays out with the default metrics. "
         },
         {
           "insert": "SEQUENCE_TYPOGRAPHY",
@@ -710,7 +710,7 @@
       },
       "text": [
         {
-          "insert": "docs host\n  ├─ external/sequence             sequence repository as a submodule\n  ├─ agent-schema-only boundary   operations exposed to the docs model\n  └─ host-injected embed          host supplies document/state plumbing\n       └─ SequenceViewer          engine-owned read-only SVG surface"
+          "insert": "docs host\n  ├─ external/sequence             sequence repository as a submodule\n  ├─ agent-schema-only boundary   operations exposed to the docs model\n  └─ host-injected embed          host supplies document/state plumbing\n       └─ SequenceDiagram         engine-owned read-only SVG view"
         }
       ],
       "children": []

@@ -29,7 +29,7 @@ Routing rules:
 | An agent rewrites the program and the document keeps its style and id | `packages/sequence/src/__tests__/agent.test.ts` "setProgram replaces structure while preserving style and id" |
 | Every fixture program round-trips byte for byte | `packages/sequence/src/__tests__/language.round-trip.test.ts` "<fixture> is byte-identical after parse" |
 | A bad program is refused with line-numbered errors | `packages/sequence/src/__tests__/agent.test.ts` "invalid programs surface line-numbered errors" |
-| A document renders to standalone SVG | `packages/sequence/src/__tests__/render.test.tsx` "renders fixture labels in standalone SVG markup" |
+| A document renders to standalone SVG | `packages/sequence/src/__tests__/render.test.ts` "renders fixture labels in standalone SVG markup" |
 | A climb run scores rounds and gates the newest | `packages/climb/src/score.test.ts` "writes a table with a column per round and gates the newest round" |
 
 **Known failures on main:** none.

@@ -48,7 +48,7 @@ sequence documents need no migration.
 
 | Path | Purpose |
 |------|---------|
-| `packages/sequence/` | `@codecaine-ai/sequence` — schemas, text language, deterministic layout, the SVG renderer and the Effect UI `SequenceDiagram` (with `SequenceViewer`, its React mount entry for React hosts), agent operations, themes, and fixtures. |
+| `packages/sequence/` | `@codecaine-ai/sequence` — schemas, text language, deterministic layout, the SVG renderer and the Effect UI `SequenceDiagram`, agent operations, themes, and fixtures. |
 | `packages/studio/` | `@codecaine-ai/sequence-studio` — a minimal Vite + Effect UI editor with live parsing, previews, drafts, and a separate style panel. |
 | `docs/` | Architecture overview, complete language reference, and provenance notes. |
 | `design-reference/` | UML 2.x sequence-diagram reference images used to guide the visual vocabulary. |

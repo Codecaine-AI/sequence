@@ -21,15 +21,10 @@
       "entry": [
         "src/index.ts",
         "src/language/write-writing-guide.ts",
-        "src/**/*.test.ts",
-        "src/**/*.test.tsx"
+        "src/**/*.test.ts"
       ],
       "project": [
-        "src/**/*.ts",
-        "src/**/*.tsx"
-      ],
-      "ignoreDependencies": [
-        "@testing-library/dom"
+        "src/**/*.ts"
       ]
     },
     "packages/studio": {

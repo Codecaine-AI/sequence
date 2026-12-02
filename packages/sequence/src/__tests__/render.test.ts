@@ -1,12 +1,10 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { flat } from "@codecaine-ai/design-system";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
 
 import {
   SEQUENCE_LAYOUT,
   SEQUENCE_THEME_DEFAULTS,
   SEQUENCE_THEME_DEFAULTS_DARK,
-  SequenceViewer,
   layoutSequence,
   renderSequenceSvgString,
   sequenceThemeCssVars,
@@ -16,8 +14,18 @@ import {
 } from "../index";
 import { combinedFragments, loginFlow, minimal } from "../fixtures";
 import { resolveSequenceColors } from "../theme";
+import { eventually, mountDiagram, textMeasureListeners, type MountedDiagram } from "./mount-diagram";
 
-afterEach(cleanup);
+const mounted: MountedDiagram[] = [];
+afterEach(async () => {
+  for (const diagram of mounted.splice(0)) await diagram.unmount();
+});
+
+async function mount(...args: Parameters<typeof mountDiagram>): Promise<MountedDiagram> {
+  const diagram = await mountDiagram(...args);
+  mounted.push(diagram);
+  return diagram;
+}
 
 function svgElement(markup: string): SVGSVGElement {
   const host = document.createElement("div");
@@ -207,15 +215,17 @@ describe("sequence SVG rendering", () => {
     expect(renderSequenceSvgString(minimal)).toContain("request");
   });
 
-  test("each mounted viewer resolves its arrowhead to its own message color", async () => {
+  test("each mounted diagram resolves its arrowhead to its own message color", async () => {
     const colors = ["#c02020", "#2050c0"];
-    const { container } = render(<>{colors.map((stroke) =>
-      <SequenceViewer key={stroke} document={{ ...minimal, style: { message: { stroke } } }} />
-    )}</>);
-    await waitFor(() => expect(container.querySelectorAll("line[marker-end]").length).toBeGreaterThanOrEqual(2));
+    const diagrams = await Promise.all(colors.map((stroke) =>
+      mount({ document: { ...minimal, style: { message: { stroke } } } }, stroke)
+    ));
+    await eventually(() => {
+      for (const { node } of diagrams) expect(node.querySelector("line[marker-end]")).not.toBeNull();
+    });
 
-    const paints = [...container.querySelectorAll("svg")].map((svg) => {
-      const arrow = svg.querySelector("line[marker-end]")!;
+    const paints = diagrams.map(({ node }) => {
+      const arrow = node.querySelector("line[marker-end]")!;
       const id = /^url\(#(.+)\)$/.exec(arrow.getAttribute("marker-end")!)![1]!;
       const marker = arrow.ownerDocument.getElementById(id);
       return [arrow.getAttribute("stroke"), marker?.querySelector("path")?.getAttribute("fill")];
@@ -422,20 +432,33 @@ describe("sequence SVG rendering", () => {
     expect(lifelines).not.toContain("stroke-dasharray");
   });
 
-  test("SequenceViewer mounts as an accessible SVG", async () => {
-    render(<SequenceViewer document={loginFlow} className="fixture-viewer" />);
-    const diagram = await screen.findByRole("img", { name: loginFlow.title ?? "Sequence diagram" });
-    await waitFor(() => expect(diagram.textContent).toContain("Login page"));
+  test("SequenceDiagram mounts as an accessible SVG", async () => {
+    const { node } = await mount({ document: loginFlow, className: "fixture-viewer" });
+    await eventually(() => expect(node.textContent).toContain("Login page"));
+    const diagram = node.querySelector('[role="img"]')!;
+    expect(diagram.getAttribute("aria-label")).toBe(loginFlow.title ?? "Sequence diagram");
     expect(diagram.tagName.toLowerCase()).toBe("svg");
     expect(diagram.classList.contains("fixture-viewer")).toBe(true);
-    expect(diagram.textContent).toContain("Login page");
+  });
+
+  test("SequenceDiagram unmount ends its fibers and leaves no node or text-measure listener", async () => {
+    const before = textMeasureListeners();
+    const diagram = await mountDiagram({ document: minimal }, "cycle");
+    await eventually(() => expect(diagram.node.querySelectorAll("svg text").length).toBeGreaterThan(0));
+    expect(diagram.liveFibers()).toBeGreaterThan(0);
+    expect(textMeasureListeners()).toBe(before + 1);
+    const { node } = diagram;
+    await diagram.unmount();
+    await eventually(() => expect(diagram.liveFibers()).toBe(0));
+    expect(node.childNodes.length).toBe(0);
+    expect(textMeasureListeners()).toBe(before);
   });
 });
 
 
 test("renders matching top and bottom participants, including actors", async () => {
-  const { container } = render(<SequenceViewer document={loginFlow} />);
-  await waitFor(() => expect(container.querySelector(".seq-participants")).not.toBeNull());
+  const { node: container } = await mount({ document: loginFlow });
+  await eventually(() => expect(container.querySelector(".seq-participants")).not.toBeNull());
   const top = container.querySelectorAll(".seq-participants > .seq-participant");
   const bottom = container.querySelectorAll(".seq-participant-footers > .seq-participant");
   expect(bottom.length).toBe(top.length);

@@ -18,6 +18,8 @@ const TEXT_MEASURE_FONTS = resolve(
 
 export default defineConfig({
   appType: "spa",
+  // EFFECT_UI_DEVTOOLS_SERVER reaches the dev build as import.meta.env (see src/boot.ts).
+  envPrefix: ["VITE_", "EFFECT_UI_"],
   server: {
     host: "0.0.0.0",
     port: 3998,

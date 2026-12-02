@@ -5,20 +5,54 @@
  *
  *   bun run writing-guide:write   regenerate src/language/writing-guide.ts
  */
+import { BunRuntime } from "@effect/platform-bun";
+import { Console, Data, Effect, Schema } from "effect";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { markdownSection, renderDocPage, type DocPage } from "./index";
+import { DocPage, docPageMarkdown, findMarkdownSection } from "./index";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 export const WRITING_GUIDE_FILE = join(REPO_ROOT, "packages/sequence/src/language/writing-guide.ts");
 
+/** A guide source or the generated module could not be read or written. */
+export class GuideFileError extends Data.TaggedError("GuideFileError")<{
+  readonly path: string;
+  readonly message: string;
+  readonly cause: unknown;
+}> {}
+
+// node:fs/promises, not the platform FileSystem: the test preload swaps in happy-dom's AbortSignal,
+// which the platform FileSystem rejects.
+const readText = (path: string): Effect.Effect<string, GuideFileError> =>
+  Effect.tryPromise({
+    try: () => readFile(path, "utf8"),
+    catch: (cause) => new GuideFileError({ path, message: `Cannot read ${path}: ${String(cause)}`, cause }),
+  });
+
+const writeText = (path: string, text: string): Effect.Effect<void, GuideFileError> =>
+  Effect.tryPromise({
+    try: () => writeFile(path, text),
+    catch: (cause) => new GuideFileError({ path, message: `Cannot write ${path}: ${String(cause)}`, cause }),
+  });
+
+/** The grammar page file is the boundary: its JSON is decoded as a DocPage. */
+const decodeDocPage = Schema.decodeUnknownEffect(Schema.fromJsonString(DocPage));
+
 /** The guide text from the grammar page and STATE.md of `repoRoot`. */
-export async function renderWritingGuide(repoRoot: string = REPO_ROOT): Promise<string> {
-  const page = JSON.parse(await readFile(join(repoRoot, "docs/10-language/doc.json"), "utf8")) as DocPage;
-  const decisions = markdownSection(await readFile(join(repoRoot, "STATE.md"), "utf8"), "Core architecture decisions");
-  return `${renderDocPage(page)}\n\n# Sequence Design Decisions\n\nRead these decisions before you change how a diagram is built.\n\nThese decisions are settled. Do not change them without Ford.\n\n${decisions}\n`;
+export const writingGuide = Effect.fn("writingGuide")(function*(repoRoot: string = REPO_ROOT) {
+  const page = yield* decodeDocPage(yield* readText(join(repoRoot, "docs/10-language/doc.json")));
+  const decisions = yield* findMarkdownSection(
+    yield* readText(join(repoRoot, "STATE.md")),
+    "Core architecture decisions",
+  );
+  return `${yield* docPageMarkdown(page)}\n\n# Sequence Design Decisions\n\nRead these decisions before you change how a diagram is built.\n\nThese decisions are settled. Do not change them without Ford.\n\n${decisions}\n`;
+});
+
+/** The guide text for Promise callers. */
+export function renderWritingGuide(repoRoot: string = REPO_ROOT): Promise<string> {
+  return Effect.runPromise(writingGuide(repoRoot));
 }
 
 const templateLiteral = (text: string): string => `\`${text.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$\{/g, "\\${")}\``;
@@ -29,7 +63,11 @@ export const writingGuideModule = (guide: string): string =>
   `/** The sequence language page and the design decisions, served by docs-mcp as guidance topic \`sequence-writing\`. */\n` +
   `export const WRITING_GUIDE = ${templateLiteral(guide)};\n`;
 
+const writeWritingGuide = Effect.gen(function*() {
+  yield* writeText(WRITING_GUIDE_FILE, writingGuideModule(yield* writingGuide()));
+  yield* Console.log(`Wrote ${relative(REPO_ROOT, WRITING_GUIDE_FILE)}.`);
+});
+
 if (import.meta.main) {
-  await writeFile(WRITING_GUIDE_FILE, writingGuideModule(await renderWritingGuide()));
-  console.log(`Wrote ${relative(REPO_ROOT, WRITING_GUIDE_FILE)}.`);
+  BunRuntime.runMain(writeWritingGuide);
 }

@@ -25,7 +25,7 @@ describe("sequence agent operations", () => {
 
   test("a titleless program does not erase an existing title", () => {
     const titled = { ...loginFlow, title: "Kept title" };
-    const titleless = { ...minimal, title: undefined };
+    const { title: _title, ...titleless } = minimal;
     const result = applySequenceOperations(titled, [{
       type: "setProgram",
       program: serializeSequenceProgram(titleless),

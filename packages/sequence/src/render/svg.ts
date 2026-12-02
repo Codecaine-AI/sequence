@@ -48,8 +48,8 @@ function opacityAttr(value: number | undefined): string {
 }
 
 function pointsPath(points: SeqPoint[], close = false): string {
-  if (points.length === 0) return "";
   const [first, ...rest] = points;
+  if (first === undefined) return "";
   const commands = [`M ${number(first.x)} ${number(first.y)}`];
   for (const point of rest) commands.push(`L ${number(point.x)} ${number(point.y)}`);
   if (close) commands.push("Z");

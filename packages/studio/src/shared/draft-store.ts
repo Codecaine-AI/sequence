@@ -1,4 +1,5 @@
 import type { SequenceDocument } from "@codecaine-ai/sequence";
+import { Option, Schema } from "effect";
 
 /**
  * Studio persistence is deliberately local-only. Each entry contains a full
@@ -28,19 +29,22 @@ function cloneDraft(draft: StudioDraft): StudioDraft {
   };
 }
 
-function isStoredDraft(value: unknown): value is StudioDraft {
-  if (!value || typeof value !== "object") return false;
+/**
+ * The stored draft shape that readDrafts keeps. localStorage is the boundary.
+ * The document is checked only as an object; the editor validates it when it loads.
+ */
+const StoredDraft = Schema.Struct({
+  id: Schema.String,
+  generation: Schema.optional(Schema.String),
+  title: Schema.String,
+  updatedAt: Schema.String,
+  document: Schema.ObjectKeyword,
+});
 
-  const candidate = value as Partial<StudioDraft>;
-  return (
-    typeof candidate.id === "string" &&
-    (candidate.generation === undefined || typeof candidate.generation === "string") &&
-    typeof candidate.title === "string" &&
-    typeof candidate.updatedAt === "string" &&
-    !!candidate.document &&
-    typeof candidate.document === "object"
-  );
-}
+const isStoredDraft: (value: unknown) => value is StudioDraft = Schema.is(StoredDraft) as (value: unknown) => value is StudioDraft;
+
+/** The stored JSON text as a value, or none when it does not parse. */
+const decodeStoredJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
 function readDrafts(): DraftMap {
   if (typeof window === "undefined") return {};
@@ -49,7 +53,7 @@ function readDrafts(): DraftMap {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
 
-    const parsed: unknown = JSON.parse(raw);
+    const parsed = Option.getOrUndefined(decodeStoredJson(raw));
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return {};
     }

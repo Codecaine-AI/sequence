@@ -5,8 +5,10 @@ import {
   type SequenceDocument,
 } from "@codecaine-ai/sequence";
 import type { StudioDraft } from "./draft-store";
+import { Schema } from "effect"
 
-export type FixtureKey = "login-flow" | "combined-fragments" | "minimal";
+export const FixtureKey = Schema.Literals(["login-flow", "combined-fragments", "minimal"])
+export type FixtureKey = typeof FixtureKey.Type
 
 export type StudioFixture = {
   key: FixtureKey;

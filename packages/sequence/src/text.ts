@@ -14,16 +14,20 @@
 
 import { flat, type BaseTokenPath } from "@codecaine-ai/design-system";
 import { measureWidth, onBackendChange, wrapText, type FontSpec } from "@codecaine-ai/text-measure";
+import { Schema } from "effect"
 
-export interface SeqFont {
+import { invariant } from "./lib/invariant";
+
+export const SeqFont = Schema.Struct({
   /** CSS px, already multiplied by the document scale. */
-  size: number;
+  size: Schema.mutableKey(Schema.Number),
   /** CSS font-family stack as drawn; a measurer models its first family. */
-  family: string;
-  weight: "normal" | "bold" | number;
+  family: Schema.mutableKey(Schema.String),
+  weight: Schema.mutableKey(Schema.Union([Schema.Literal("normal"), Schema.Literal("bold"), Schema.Number])),
   /** Px between baselines, already scaled; set for the roles that wrap (note, title). */
-  lineHeight?: number;
-}
+  lineHeight: Schema.mutableKey(Schema.optionalKey(Schema.Number))
+})
+export type SeqFont = typeof SeqFont.Type
 
 /**
  * Width in px of `text` drawn as one line in `font`. Layout passes text
@@ -55,29 +59,24 @@ export interface SequenceTextMetrics {
 export type SequenceMeasureInput = SequenceTextMeasure | SequenceTextMetrics;
 
 /** Every kind of text the renderer paints. */
-export type SequenceTextRole =
-  | "participant"
-  | "stereotype"
-  | "message"
-  | "note"
-  | "fragmentOp"
-  | "guard"
-  | "title";
+export const SequenceTextRole = Schema.Literals(["participant", "stereotype", "message", "note", "fragmentOp", "guard", "title"])
+export type SequenceTextRole = typeof SequenceTextRole.Type
 
-export interface SequenceTextStyle {
+export const SequenceTextStyle = Schema.Struct({
   /** Base px at scale = 1. */
-  readonly size: number;
+  size: Schema.Number,
   /** Numeric CSS font weight. */
-  readonly weight: number;
+  weight: Schema.Number,
   /** Base px between baselines when the role wraps onto several lines. */
-  readonly lineHeight?: number;
-}
+  lineHeight: Schema.optionalKey(Schema.Number)
+})
+export type SequenceTextStyle = typeof SequenceTextStyle.Type
 
 /** A design-system px token as a number: "12px" is 12. */
 function tokenPx(path: BaseTokenPath): number {
   const value = String(flat.base[path]);
   const match = /^(\d+(?:\.\d+)?)px$/.exec(value);
-  if (!match) throw new Error(`@codecaine-ai/sequence: token ${path} is "${value}", not a px size`);
+  invariant(match, `@codecaine-ai/sequence: token ${path} is "${value}", not a px size`);
   return Number(match[1]);
 }
 

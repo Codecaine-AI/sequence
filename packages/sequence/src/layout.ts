@@ -18,6 +18,7 @@ import {
   type SeqFont,
   type SequenceMeasureInput,
 } from "./text";
+import { Schema } from "effect"
 
 export {
   SEQUENCE_TYPOGRAPHY,
@@ -103,25 +104,30 @@ export const SEQUENCE_LAYOUT = {
 export const DEFAULT_MESSAGE_LABEL_GAP = 6;
 export const DEFAULT_NOTE_PADDING = 8;
 
-export interface SeqPoint {
-  x: number;
-  y: number;
-}
+export const SeqPoint = Schema.Struct({
+  x: Schema.mutableKey(Schema.Number),
+  y: Schema.mutableKey(Schema.Number)
+})
+export type SeqPoint = typeof SeqPoint.Type
 
-export interface SeqRect extends SeqPoint {
-  width: number;
-  height: number;
-}
+export const SeqRect = Schema.Struct({
+  ...SeqPoint.fields,
+  width: Schema.mutableKey(Schema.Number),
+  height: Schema.mutableKey(Schema.Number)
+})
+export type SeqRect = typeof SeqRect.Type
 
-export interface SeqTextAnchor extends SeqPoint {
-  anchor: "start" | "middle" | "end";
-}
+export const SeqTextAnchor = Schema.Struct({
+  ...SeqPoint.fields,
+  anchor: Schema.mutableKey(Schema.Literals(["start", "middle", "end"]))
+})
+export type SeqTextAnchor = typeof SeqTextAnchor.Type
 
 export interface SequenceParticipantLayout {
   id: string;
   name: string;
-  label?: string;
-  stereotype?: string;
+  label?: string | undefined;
+  stereotype?: string | undefined;
   kind: SequenceParticipant["kind"];
   /** Lifeline center; `centerX` is retained as the more explicit alias. */
   x: number;
@@ -129,21 +135,23 @@ export interface SequenceParticipantLayout {
   header: SeqRect;
   actor: boolean;
   labelAnchor: SeqTextAnchor;
-  stereotypeAnchor?: SeqTextAnchor;
+  stereotypeAnchor?: SeqTextAnchor | undefined;
 }
 
-export interface SequenceLifelineSegment {
-  participantId: string;
-  x: number;
-  y1: number;
-  y2: number;
-}
+export const SequenceLifelineSegment = Schema.Struct({
+  participantId: Schema.mutableKey(Schema.String),
+  x: Schema.mutableKey(Schema.Number),
+  y1: Schema.mutableKey(Schema.Number),
+  y2: Schema.mutableKey(Schema.Number)
+})
+export type SequenceLifelineSegment = typeof SequenceLifelineSegment.Type
 
-interface SequenceRowBase {
-  id: string;
-  y: number;
-  depth: number;
-}
+const SequenceRowBase = Schema.Struct({
+  id: Schema.mutableKey(Schema.String),
+  y: Schema.mutableKey(Schema.Number),
+  depth: Schema.mutableKey(Schema.Number)
+})
+type SequenceRowBase = typeof SequenceRowBase.Type
 
 export interface SequenceMessageLayout extends SequenceRowBase {
   kind: "message";
@@ -155,7 +163,7 @@ export interface SequenceMessageLayout extends SequenceRowBase {
   y1: number;
   x2: number;
   y2: number;
-  selfLoop?: SeqPoint[];
+  selfLoop?: SeqPoint[] | undefined;
   label: SeqTextAnchor;
   /**
    * The label's measured text box plus {@link LABEL_BOX_PAD}. The renderer
@@ -164,15 +172,16 @@ export interface SequenceMessageLayout extends SequenceRowBase {
   labelBox: SeqRect;
 }
 
-export interface SequenceFragmentGuardLayout {
-  operand: number;
-  guard?: string;
+export const SequenceFragmentGuardLayout = Schema.Struct({
+  operand: Schema.mutableKey(Schema.Number),
+  guard: Schema.mutableKey(Schema.optional(Schema.String)),
   /** Already bracketed for direct SVG rendering. */
-  label: string;
-  anchor: SeqTextAnchor;
+  label: Schema.mutableKey(Schema.String),
+  anchor: Schema.mutableKey(SeqTextAnchor),
   /** The guard's text box plus {@link LABEL_BOX_PAD}; empty when there is no label. */
-  box: SeqRect;
-}
+  box: Schema.mutableKey(SeqRect)
+})
+export type SequenceFragmentGuardLayout = typeof SequenceFragmentGuardLayout.Type
 
 export interface SequenceFragmentLayout extends SequenceRowBase {
   kind: "fragment";
@@ -210,33 +219,35 @@ export interface SequenceNoteLayout extends SequenceRowBase {
  * content width (`width - 2 * margin`) wraps there. The participant row sits
  * below the title's last line, at least one row gap below the top margin.
  */
-export interface SequenceTitleLayout {
-  text: string;
+export const SequenceTitleLayout = Schema.Struct({
+  text: Schema.mutableKey(Schema.String),
   /** Baseline of the first line; line `i` sits at `anchor.y + i * lineHeight`. */
-  anchor: SeqTextAnchor;
-  lines: string[];
+  anchor: Schema.mutableKey(SeqTextAnchor),
+  lines: Schema.mutableKey(Schema.mutable(Schema.Array(Schema.String))),
   /** Scaled distance between line baselines. */
-  lineHeight: number;
-}
+  lineHeight: Schema.mutableKey(Schema.Number)
+})
+export type SequenceTitleLayout = typeof SequenceTitleLayout.Type
 
 export type SequenceLayoutRow =
   | SequenceMessageLayout
   | SequenceFragmentLayout
   | SequenceNoteLayout;
 
-export interface SequenceActivationLayout {
-  participantId: string;
-  level: number;
-  rect: SeqRect;
-  startMessageId: string;
-  endMessageId?: string;
-}
+export const SequenceActivationLayout = Schema.Struct({
+  participantId: Schema.mutableKey(Schema.String),
+  level: Schema.mutableKey(Schema.Number),
+  rect: Schema.mutableKey(SeqRect),
+  startMessageId: Schema.mutableKey(Schema.String),
+  endMessageId: Schema.mutableKey(Schema.optional(Schema.String))
+})
+export type SequenceActivationLayout = typeof SequenceActivationLayout.Type
 
 export interface SequenceLayout {
   width: number;
   height: number;
   scale: number;
-  title?: SequenceTitleLayout;
+  title?: SequenceTitleLayout | undefined;
   participants: SequenceParticipantLayout[];
   participantFooters: SequenceParticipantLayout[];
   lifelines: SequenceLifelineSegment[];
@@ -295,15 +306,15 @@ interface LayoutScope {
 
 interface MutableActivation {
   participantId: string;
-  callerId?: string;
+  callerId?: string | undefined;
   level: number;
   rect: SeqRect;
   startMessageId: string;
-  endMessageId?: string;
+  endMessageId?: string | undefined;
   /**
    * Last row covered by a callee bar for a sync call with no matching return.
    */
-  shortEndRow?: SequenceMessageLayout;
+  shortEndRow?: SequenceMessageLayout | undefined;
   /** Frames this bar enters and ends inside, outermost last-recorded. */
   cuts: ActivationCut[];
 }
@@ -313,11 +324,12 @@ interface MutableActivation {
  * the frame and continues as one piece per operand, so it never crosses a
  * frame edge or divider that its call does not enclose.
  */
-interface ActivationCut {
-  top: number;
-  bottom: number;
-  pieces: { top: number; bottom: number }[];
-}
+const ActivationCut = Schema.Struct({
+  top: Schema.mutableKey(Schema.Number),
+  bottom: Schema.mutableKey(Schema.Number),
+  pieces: Schema.mutableKey(Schema.mutable(Schema.Array(Schema.Struct({ top: Schema.mutableKey(Schema.Number), bottom: Schema.mutableKey(Schema.Number) }))))
+})
+type ActivationCut = typeof ActivationCut.Type
 
 /**
  * A turn of a participant that no call holds active: it starts at an async
@@ -332,12 +344,14 @@ interface CallerTurn {
 }
 
 /** The frame operands that enclose a row, outermost first. */
-type RowPath = readonly { frame: string; operand: number }[];
+const RowPath = Schema.Array(Schema.Struct({ frame: Schema.mutableKey(Schema.String), operand: Schema.mutableKey(Schema.Number) }))
+type RowPath = typeof RowPath.Type
 
-interface ActivationClosure {
-  endY: number;
-  endMessageId?: string;
-}
+const ActivationClosure = Schema.Struct({
+  endY: Schema.mutableKey(Schema.Number),
+  endMessageId: Schema.mutableKey(Schema.optionalKey(Schema.String))
+})
+type ActivationClosure = typeof ActivationClosure.Type
 
 /**
  * Inter's descender is 0.242 em; text boxes reserve 0.25 em below the last
@@ -1778,7 +1792,7 @@ function computeLayout(
     anchor: SeqTextAnchor,
     text: string,
     font: SeqFont,
-    limits: { minTop?: number; bottom?: number } = {},
+    limits: { minTop?: number | undefined; bottom?: number | undefined } = {},
   ): SeqRect => {
     if (singleLineText(text) === "") return { x: anchor.x, y: anchor.y, width: 0, height: 0 };
     const { left, right } = horizontalTextBounds(anchor, safeMeasure(text, font));

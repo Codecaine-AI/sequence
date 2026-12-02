@@ -1,0 +1,58 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreBinaries": [
+    "shasum",
+    "gh"
+  ],
+  "workspaces": {
+    ".": {
+      "entry": [
+        "happydom.ts",
+        "text-measure.ts"
+      ],
+      "project": [
+        "*.ts"
+      ],
+      "ignoreDependencies": [
+        "@effect/language-service"
+      ]
+    },
+    "packages/sequence": {
+      "entry": [
+        "src/index.ts",
+        "src/language/write-writing-guide.ts",
+        "src/**/*.test.ts",
+        "src/**/*.test.tsx"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "src/**/*.tsx"
+      ],
+      "ignoreDependencies": [
+        "@testing-library/dom"
+      ]
+    },
+    "packages/studio": {
+      "entry": [
+        "src/main.ts",
+        "tests/**/*.test.ts",
+        "src/**/*.test.ts",
+        "vite.config.ts"
+      ],
+      "project": [
+        "src/**/*.ts",
+        "tests/**/*.ts",
+        "vite.config.ts"
+      ]
+    },
+    "packages/climb": {
+      "entry": [
+        "src/cli.ts",
+        "src/**/*.test.ts"
+      ],
+      "project": [
+        "src/**/*.ts"
+      ]
+    }
+  }
+}

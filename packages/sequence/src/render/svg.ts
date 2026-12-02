@@ -27,7 +27,7 @@ import {
  * XML 1.0 forbids removed (a schema-valid document may contain them; drawn
  * labels already went through the same removal in `singleLineText`).
  */
-export function escapeXml(value: string): string {
+function escapeXml(value: string): string {
   return withoutXmlInvalid(value)
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -324,10 +324,30 @@ export function renderSequenceSvgContents(
   ].join("");
 }
 
-export function sequenceSvgStyleAttribute(document: SequenceDocument): string {
+function sequenceSvgStyleAttribute(document: SequenceDocument): string {
   return Object.entries(sequenceStyleToCssVars(document.style))
     .map(([name, value]) => `${name}: ${value}`)
     .join("; ");
+}
+
+/** The root `<svg>` attributes of a diagram: its size, view box, accessible name and style variables. */
+export interface SequenceSvgFrame {
+  readonly width: string;
+  readonly height: string;
+  readonly viewBox: string;
+  readonly label: string;
+  readonly variables: Readonly<Record<string, string>>;
+}
+
+export function sequenceSvgFrame(document: SequenceDocument, layout: SequenceLayout): SequenceSvgFrame {
+  return {
+    // The on-page viewer writes the layout's numbers as they are; the standalone string rounds them.
+    width: String(layout.width),
+    height: String(layout.height),
+    viewBox: `0 0 ${layout.width} ${layout.height}`,
+    label: document.title ?? "Sequence diagram",
+    variables: sequenceStyleToCssVars(document.style),
+  };
 }
 
 function wrapSequenceSvg(

@@ -8,3 +8,6 @@ docs/.changesets/
 
 # Climb round output (scratch projects, transcripts, renders)
 packages/climb/runs/
+
+# The pinned @effect/ui tarball: `bun run mirror` downloads it.
+.mirror/

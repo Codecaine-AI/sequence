@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import {
   activeBackend,
   measureWidth,
@@ -190,13 +190,14 @@ describe("default text metrics (text-measure)", () => {
       container.querySelector('.seq-participants [data-participant-id="p1"] rect')!.getAttribute("width"),
     );
     const expected = (): number => layoutSequence(doc).participants[0]!.header.width;
+    await waitFor(() => expect(container.querySelector(".seq-participants")).not.toBeNull());
     const exact = headerWidth();
     expect(exact).toBeCloseTo(expected(), 3);
 
     try {
       act(() => useTableBackend());
       expect(activeBackend().name).toBe("table");
-      expect(headerWidth()).toBeCloseTo(expected(), 3);
+      await waitFor(() => expect(headerWidth()).toBeCloseTo(expected(), 3));
       expect(headerWidth()).toBeGreaterThan(exact + 1);
     } finally {
       await act(async () => {
@@ -204,7 +205,7 @@ describe("default text metrics (text-measure)", () => {
       });
     }
     expect(activeBackend().name).toBe("harfbuzz");
-    expect(headerWidth()).toBe(exact);
+    await waitFor(() => expect(headerWidth()).toBe(exact));
   });
 
   test("text the bundled faces lack (CJK, emoji) still lays out", () => {

@@ -42,7 +42,7 @@ export function cloneSequenceDocument(
 }
 
 /** Lowest unused `draft-N` id, matching the store's historical id scheme. */
-export function nextDraftId(drafts: StudioDraft[]): string {
+export function nextDraftId(drafts: ReadonlyArray<StudioDraft>): string {
   const used = new Set(
     drafts
       .map((draft) => draft.id.match(/^draft-(\d+)$/)?.[1])

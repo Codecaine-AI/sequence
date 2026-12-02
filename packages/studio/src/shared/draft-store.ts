@@ -1,20 +1,21 @@
-import type { SequenceDocument } from "@codecaine-ai/sequence";
+import { SequenceDocument } from "@codecaine-ai/sequence";
 import { Option, Schema } from "effect";
 
 /**
  * Studio persistence is deliberately local-only. Each entry contains a full
  * sequence document and is keyed by that document's stable id.
  */
-const STORAGE_KEY = "sequence-studio-drafts";
+export const DRAFTS_STORAGE_KEY = "sequence-studio-drafts";
 
-export type StudioDraft = {
-  id: string;
+export const StudioDraft = Schema.Struct({
+  id: Schema.String,
   /** Absent on drafts created before Studio tracked reuse of draft IDs. */
-  generation?: string;
-  title: string;
-  updatedAt: string;
-  document: SequenceDocument;
-};
+  generation: Schema.optionalKey(Schema.String),
+  title: Schema.String,
+  updatedAt: Schema.String,
+  document: SequenceDocument,
+});
+export type StudioDraft = typeof StudioDraft.Type;
 
 type DraftMap = Record<string, StudioDraft>;
 
@@ -50,7 +51,7 @@ function readDrafts(): DraftMap {
   if (typeof window === "undefined") return {};
 
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(DRAFTS_STORAGE_KEY);
     if (!raw) return {};
 
     const parsed = Option.getOrUndefined(decodeStoredJson(raw));
@@ -68,21 +69,11 @@ function readDrafts(): DraftMap {
   }
 }
 
-export function observeDrafts(refresh: () => void): () => void {
-  const onStorage = (event: StorageEvent) => {
-    if (event.storageArea === window.localStorage && (event.key === STORAGE_KEY || event.key === null)) {
-      refresh();
-    }
-  };
-  window.addEventListener("storage", onStorage);
-  return () => window.removeEventListener("storage", onStorage);
-}
-
 function writeDrafts(drafts: DraftMap): boolean {
   if (typeof window === "undefined") return false;
 
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(drafts));
+    window.localStorage.setItem(DRAFTS_STORAGE_KEY, JSON.stringify(drafts));
     return true;
   } catch {
     return false;
@@ -112,7 +103,7 @@ export function createDraft(
   return writeDrafts(drafts) ? cloneDraft(draft) : null;
 }
 
-type DraftIdentity = Pick<StudioDraft, "id" | "generation">;
+export type DraftIdentity = Pick<StudioDraft, "id" | "generation">;
 
 function updateDraft(identity: DraftIdentity, patch: Partial<Pick<StudioDraft, "title" | "document">>): boolean {
   const drafts = readDrafts();
@@ -122,11 +113,11 @@ function updateDraft(identity: DraftIdentity, patch: Partial<Pick<StudioDraft, "
   return writeDrafts(drafts);
 }
 
-export function renameDraft(draft: StudioDraft, title: string): boolean {
+export function renameDraft(draft: DraftIdentity, title: string): boolean {
   return updateDraft(draft, { title });
 }
 
-export function saveDraft(draft: StudioDraft, document: SequenceDocument): boolean {
+export function saveDraft(draft: DraftIdentity, document: SequenceDocument): boolean {
   return updateDraft(draft, { document });
 }
 

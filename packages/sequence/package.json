@@ -30,6 +30,7 @@
     "@codecaine-ai/design-system": "workspace:*",
     "@codecaine-ai/text-measure": "workspace:*",
     "@effect/platform-bun": "4.1.6",
+    "@effect/ui": "file:../../.mirror/effect-ui-0.0.0-9a74c82.tgz",
     "@sinclair/typebox": "0.34.49",
     "effect": "4.1.6",
     "mdast-util-from-markdown": "^2.0.3"

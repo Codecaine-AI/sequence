@@ -2,7 +2,6 @@ export * from "./schema";
 export * from "./language";
 export * from "./layout";
 export * from "./render/SequenceDiagram";
-export * from "./SequenceViewer";
 export * from "./agent-schema";
 export * from "./actions";
 export * from "./theme";

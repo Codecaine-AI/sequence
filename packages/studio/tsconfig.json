@@ -3,8 +3,6 @@
   "compilerOptions": {
     "resolveJsonModule": true,
     "isolatedModules": true,
-    // The sequence package's React mount entry (SequenceViewer.tsx) is in the program through its index.
-    "jsx": "react-jsx",
     "types": ["vite/client", "node", "bun"]
   },
   "include": ["src/**/*.ts", "tests/**/*.ts", "vite.config.ts"],

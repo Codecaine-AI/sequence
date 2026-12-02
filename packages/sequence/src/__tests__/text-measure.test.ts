@@ -2,7 +2,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { act, cleanup, render, waitFor } from "@testing-library/react";
 import {
   activeBackend,
   measureWidth,
@@ -14,7 +13,6 @@ import { useHarfBuzz } from "@codecaine-ai/text-measure/headless";
 
 import {
   SEQUENCE_LAYOUT,
-  SequenceViewer,
   layoutSequence,
   renderSequenceSvgString,
   singleLineText,
@@ -24,8 +22,13 @@ import {
   type SequenceLayout,
 } from "../index";
 import { minimal } from "../fixtures";
+import { eventually, mountDiagram, type MountedDiagram } from "./mount-diagram";
 
-afterEach(cleanup);
+let mounted: MountedDiagram | undefined;
+afterEach(async () => {
+  await mounted?.unmount();
+  mounted = undefined;
+});
 
 function svgElement(markup: string): SVGSVGElement {
   const host = document.createElement("div");
@@ -179,33 +182,32 @@ describe("default text metrics (text-measure)", () => {
     expect(fragment.tab.width).toBeCloseTo(measureWidth(op.textContent!, drawnFontSpec(op)) + unit(30), 9);
   });
 
-  test("the viewer lays out again when the text-measure backend changes", async () => {
+  test("the diagram lays out again when the text-measure backend changes", async () => {
     // Non-ASCII kerning: the advance table is about 2.6px wider than HarfBuzz here.
     const doc: SequenceDocument = {
       ...minimal,
       participants: [{ id: "p1", name: "VÅ TÄ YÖ ŤŶ", kind: "participant" }, minimal.participants[1]!],
     };
-    const { container } = render(<SequenceViewer document={doc} />);
+    mounted = await mountDiagram({ document: doc });
+    const container = mounted.node;
     const headerWidth = (): number => Number(
       container.querySelector('.seq-participants [data-participant-id="p1"] rect')!.getAttribute("width"),
     );
     const expected = (): number => layoutSequence(doc).participants[0]!.header.width;
-    await waitFor(() => expect(container.querySelector(".seq-participants")).not.toBeNull());
+    await eventually(() => expect(container.querySelector(".seq-participants")).not.toBeNull());
     const exact = headerWidth();
     expect(exact).toBeCloseTo(expected(), 3);
 
     try {
-      act(() => useTableBackend());
+      useTableBackend();
       expect(activeBackend().name).toBe("table");
-      await waitFor(() => expect(headerWidth()).toBeCloseTo(expected(), 3));
+      await eventually(() => expect(headerWidth()).toBeCloseTo(expected(), 3));
       expect(headerWidth()).toBeGreaterThan(exact + 1);
     } finally {
-      await act(async () => {
-        await useHarfBuzz();
-      });
+      await useHarfBuzz();
     }
     expect(activeBackend().name).toBe("harfbuzz");
-    await waitFor(() => expect(headerWidth()).toBe(exact));
+    await eventually(() => expect(headerWidth()).toBe(exact));
   });
 
   test("text the bundled faces lack (CJK, emoji) still lays out", () => {

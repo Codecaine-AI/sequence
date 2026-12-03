@@ -11,3 +11,6 @@ packages/climb/runs/
 
 # The pinned @effect/ui tarball: `bun run mirror` downloads it.
 .mirror/
+
+# Install dependencies at the Codecaine Core root.
+/bun.lock

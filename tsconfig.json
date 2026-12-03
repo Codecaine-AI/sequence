@@ -1,7 +1,6 @@
 {
   "extends": "./preset/tsconfig.base.json",
   "compilerOptions": {
-    "jsx": "react-jsx",
     "resolveJsonModule": true,
     "isolatedModules": true,
     "types": ["bun"]

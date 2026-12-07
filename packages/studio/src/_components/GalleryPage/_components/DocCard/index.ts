@@ -1,3 +1,4 @@
+import type { PlaceAttrs } from "@codecaine-ai/design-system/place"
 import type { SequenceDocument } from "@codecaine-ai/sequence"
 import type { View } from "@effect/ui"
 import type { Html } from "@effect/ui/html"
@@ -15,6 +16,8 @@ export type DocCardProps<M, A extends View.Children<M> = readonly []> = {
   /** Buttons shown over the card on hover and focus. */
   actions?: A | undefined
   onOpen: M
+  /** The place id of the stored record the card shows. An example is not a record and has none. */
+  place?: PlaceAttrs | undefined
 }
 
 /**
@@ -23,9 +26,9 @@ export type DocCardProps<M, A extends View.Children<M> = readonly []> = {
  */
 export const DocCard = <M, A extends View.Children<M> = readonly []>(
   h: Html.H<M>,
-  { key, title, document, hint, tag, actions, onOpen }: DocCardProps<M, A>,
+  { key, title, document, hint, tag, actions, onOpen, place }: DocCardProps<M, A>,
 ) =>
-  h.div.key(key).class("doc-card-frame").children(
+  h.div.key(key).class("doc-card-frame").attrs(place ?? {}).children(
     h.button.attr("type", "button").class("doc-card").attr("title", hint).on("click", onOpen).children(
       SequenceThumbnail(h, { key, document }),
       h.span.class("card-title-row").children(

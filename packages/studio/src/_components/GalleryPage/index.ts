@@ -1,3 +1,4 @@
+import { placeAttrs } from "@codecaine-ai/design-system/place"
 import type { Html } from "@effect/ui/html"
 
 import type { StudioDraft } from "../../shared/draft-store"
@@ -44,6 +45,7 @@ export const GalleryPage = <M>(h: Html.H<M>, { drafts, onOpenExample, onOpenDraf
               title: draft.title,
               document: draft.document,
               onOpen: onOpenDraft(draft.id),
+              place: placeAttrs("sequence", draft.id, "group"),
               actions: [
                 CardAction(h, { label: "Rename", ariaLabel: `Rename ${draft.title}`, danger: false, onActivate: onRenameDraft(draft.id) }).key("rename"),
                 CardAction(h, { label: "Delete", ariaLabel: `Delete ${draft.title}`, danger: true, onActivate: onDeleteDraft(draft.id) }).key("delete"),

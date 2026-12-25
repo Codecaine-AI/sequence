@@ -10,6 +10,8 @@ import {
   type FontSpec,
 } from "@codecaine-ai/text-measure";
 import { useHarfBuzz } from "@codecaine-ai/text-measure/headless";
+import { BrowserHost } from "@effect/ui/html";
+import { Effect, Exit, Scope } from "effect";
 
 import {
   SEQUENCE_LAYOUT,
@@ -22,7 +24,8 @@ import {
   type SequenceLayout,
 } from "../index";
 import { minimal } from "../fixtures";
-import { eventually, mountDiagram, type MountedDiagram } from "./mount-diagram";
+import { SequenceDiagram } from "../render/SequenceDiagram";
+import { eventually, mountDiagram, textMeasureListeners, type MountedDiagram } from "./mount-diagram";
 
 let mounted: MountedDiagram | undefined;
 afterEach(async () => {
@@ -214,6 +217,32 @@ describe("default text metrics (text-measure)", () => {
     expect(activeBackend().name).toBe("harfbuzz");
     await eventually(() => expect(headerWidth()).toBe(exact));
     expect(noteLines()).toEqual(exactLines);
+  });
+
+  test("the diagram catches a backend change that lands before it listens for one", async () => {
+    const doc: SequenceDocument = {
+      ...minimal,
+      participants: [{ id: "p1", name: "VÅ TÄ YÖ ŤŶ", kind: "participant" }, minimal.participants[1]!],
+    };
+    const node = document.createElement("div");
+    document.body.append(node);
+    const scope = Scope.makeUnsafe("sequential");
+    const headerWidth = (): number => Number(
+      node.querySelector('.seq-participants [data-participant-id="p1"] rect')!.getAttribute("width"),
+    );
+    try {
+      const listeners = textMeasureListeners();
+      await Effect.runPromise(BrowserHost.mountEffect(SequenceDiagram, { document: doc }, node, { head: false }).pipe(Scope.provide(scope)));
+      const exact = headerWidth();
+      expect(textMeasureListeners()).toBe(listeners);
+      useTableBackend();
+      expect(layoutSequence(doc).participants[0]!.header.width).toBeGreaterThan(exact + 1);
+      await eventually(() => expect(headerWidth()).toBeCloseTo(layoutSequence(doc).participants[0]!.header.width, 3), 500);
+    } finally {
+      await useHarfBuzz();
+      await Effect.runPromise(Scope.close(scope, Exit.void));
+      node.remove();
+    }
   });
 
   test("text the bundled faces lack (CJK, emoji) still lays out", () => {

@@ -35,3 +35,18 @@ test("leaving with invalid pending text preserves the last saved document", asyn
   await screen.findByRole("region", { name: "Examples" })
   expect(listDrafts()).toEqual(before)
 })
+
+test("closing the page right after a valid text edit saves it before the page goes away", async () => {
+  await mountApp()
+  fireEvent.click(screen.getByRole("button", { name: /New sequence/ }))
+  const editor = await screen.findByRole("textbox", { name: "Sequence program" })
+
+  const [draft] = listDrafts()
+  if (!draft) throw new Error("No draft was created")
+  const program = serializeSequenceProgram({ ...draft.document, title: "Checkout sequence" })
+  fireEvent.input(editor, { target: { value: program } })
+  window.dispatchEvent(new Event("pagehide"))
+
+  // No wait: the browser may drop every task queued after pagehide.
+  expect(listDrafts().map(({ document }) => serializeSequenceProgram(document))).toEqual([program])
+})

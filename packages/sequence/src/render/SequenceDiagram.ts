@@ -23,7 +23,13 @@ export class SequenceTextBackend extends Context.Service<SequenceTextBackend, {
   static readonly layer = Layer.succeed(this, {
     versions: Stream.callback<number>((queue) =>
       Effect.acquireRelease(
-        Effect.sync(() => onSequenceTextMetricsChange(() => Queue.offerUnsafe(queue, sequenceTextMetricsVersion()))),
+        Effect.sync(() => {
+          const offer = () => Queue.offerUnsafe(queue, sequenceTextMetricsVersion())
+          const unsubscribe = onSequenceTextMetricsChange(offer)
+          // The Stream starts a tick after the first render: a switch in between shows in the version now.
+          offer()
+          return unsubscribe
+        }),
         (unsubscribe) => Effect.sync(unsubscribe)
       )
     )
@@ -75,7 +81,7 @@ const SequenceDiagramDef = Html.component({
 
 /** The read-only sequence diagram: one accessible `<svg>`, laid out with the default text metrics. */
 export const SequenceDiagramNoDeps = SequenceDiagramDef.make({
-  init: () => ({ metricsVersion: 0 }),
+  init: () => ({ metricsVersion: sequenceTextMetricsVersion() }),
   update: {
     ChangedTextMetrics: ($, { version }) => $.evolve({ metricsVersion: version })
   },

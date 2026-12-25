@@ -436,7 +436,7 @@ export const AppNoDeps = AppDef.make({
     FailedSaveDraft: ($, { leaving }) => (leaving ? $.model : $.evolve({ notice: "idle" })),
     CompletedWaitBeforeHidingNotice: ($) => $.evolve({ notice: "idle" }),
   },
-  subscriptions: ({ model }) => [
+  subscriptions: () => [
     HtmlSubscription.onDocument(
       "keydown",
       (key) => (!key.defaultPrevented && isToggleShortcut(key) ? AppMessage.PressedSidebarShortcut({ repeat: key.repeat }) : undefined),
@@ -446,12 +446,12 @@ export const AppNoDeps = AppDef.make({
       "draft-changes",
       Stream.unwrap(Effect.map(StudioStorage, (storage) => storage.draftChanges)).pipe(Stream.map(() => AppMessage.ChangedStoredDrafts())),
     ),
-    // A program still waiting for its verdict lands before the page goes away.
-    model.editor?.parseState === "pending" &&
-      Subscription.make(
-        "page-hide",
-        Stream.unwrap(Effect.map(StudioStorage, (storage) => storage.pageHides)).pipe(Stream.map(() => AppMessage.HidPage())),
-      ),
+    // A program still waiting for its verdict lands before the page goes away. It listens all
+    // the time: one started by an edit could come too late for a close right after it.
+    Subscription.make(
+      "page-hide",
+      Stream.unwrap(Effect.map(StudioStorage, (storage) => storage.pageHides)).pipe(Stream.map(() => AppMessage.HidPage())),
+    ),
   ],
   head: ({ model }) => [
     // The document title is the page's h1 (layout.md rule 10).

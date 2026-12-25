@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
-import { join, relative, resolve } from "node:path";
+import { copyFile, mkdir, realpath, rm, writeFile } from "node:fs/promises";
+import { join, relative, resolve, sep } from "node:path";
 
 import { WRITING_GUIDE } from "../../sequence/src/language/index.ts";
-import { REPO_ROOT, runPaths } from "./paths.ts";
+import { briefFolders, REPO_ROOT, runPaths } from "./paths.ts";
 import { writeRound, type Round, type RoundBrief } from "./round.ts";
 
 /** A brief slug doubles as a docs folder name and a sidecar file name. */
@@ -36,25 +36,34 @@ function pageDocument({ slug, blockId, src }: { slug: string; blockId: string; s
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 2)}\n`;
 
+/** Throws when clearing the run folder would delete a source brief, also when a symlink leads there. */
+async function refuseClearedBriefs({ briefsRoot, briefs, runRoot, cleared }: { briefsRoot: string; briefs: readonly string[]; runRoot: string; cleared: readonly string[] }): Promise<void> {
+  const realRoot = await realpath(runRoot).catch(() => undefined);
+  if (realRoot === undefined) return;
+  // rm deletes a link, not what it points to, so only the run folder itself is resolved.
+  const targets = cleared.map((folder) => join(realRoot, relative(runRoot, folder)));
+  for (const slug of briefs) {
+    const source = join(briefsRoot, slug, "brief.md");
+    for (const path of [join(await realpath(join(briefsRoot, slug)), "brief.md"), await realpath(source)]) {
+      if (targets.some((target) => path === target || path.startsWith(target + sep))) throw new Error(`Setup would delete ${source}: --run ${runRoot} clears it. Use another --run folder.`);
+    }
+  }
+}
+
 export async function runSetup({ briefsDir, runDir }: { briefsDir: string; runDir: string }): Promise<Round> {
   const briefsRoot = resolve(briefsDir);
   const paths = runPaths(runDir);
-  const slugs = (await readdir(briefsRoot, { withFileTypes: true }))
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort();
-  const briefs: string[] = [];
-  for (const slug of slugs) {
-    if (!(await stat(join(briefsRoot, slug, "brief.md")).catch(() => undefined))?.isFile()) continue;
-    if (!SLUG.test(slug)) throw new Error(`Brief folder ${slug} must match ${SLUG}`);
-    briefs.push(slug);
-  }
+  const briefs = await briefFolders(briefsRoot);
+  for (const slug of briefs) if (!SLUG.test(slug)) throw new Error(`Brief folder ${slug} must match ${SLUG}`);
   if (briefs.length === 0) throw new Error(`No <slug>/brief.md folders in ${briefsRoot}`);
 
+  const cleared = [paths.project, paths.draw, ...briefs.map(paths.brief)];
+  await refuseClearedBriefs({ briefsRoot, briefs, runRoot: paths.root, cleared: [paths.round, ...cleared] });
+
   // A round starts from a clean scratch project; transcripts and renders of an older round go with it.
-  await rm(paths.project, { recursive: true, force: true });
-  await rm(paths.draw, { recursive: true, force: true });
-  for (const slug of briefs) await rm(paths.brief(slug), { recursive: true, force: true });
+  // Not recursive: a round.json that is a folder is not Climb's, so it stops the setup here.
+  await rm(paths.round, { force: true });
+  for (const path of cleared) await rm(path, { recursive: true, force: true });
   await mkdir(paths.docs, { recursive: true });
   await writeFile(join(paths.project, "codecaine.docs.json"), json({ name: "Climb scratch", kind: "scratch", docsRoot: "docs", products: ["docs"] }));
 

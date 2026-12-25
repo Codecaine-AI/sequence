@@ -134,9 +134,9 @@ column. A round is one of these:
   `runs/r4-climb/scores,runs/r4b-climb/scores`.
 - one score folder: a round of one draw.
 
-`--set` names the brief set for the report. The set's briefs are the folders
-of `--briefs` when given, else every brief a judge scored in the newest
-round.
+`--set` names the brief set for the report. The set's briefs are the
+`<slug>/brief.md` folders of `--briefs` when given, else every brief the newest
+round set up and every brief a judge scored in it.
 
 A judge's score for a brief in a category is the mean of its scores over the
 round's draws. The gate checks the newest round. For each judge and category:

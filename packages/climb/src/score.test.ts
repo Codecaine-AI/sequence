@@ -245,6 +245,20 @@ describe("runScore", () => {
       .rejects.toThrow(/more than once/);
   });
 
+  test("a folder of --briefs with no brief.md is not a brief of the set", async () => {
+    const root = await mkdtemp(join(tmpdir(), "climb-score-"));
+    for (const slug of ["a", "b"]) {
+      await mkdir(join(root, "briefs", slug), { recursive: true });
+      await writeFile(join(root, "briefs", slug, "brief.md"), "Draw it.\n");
+    }
+    await mkdir(join(root, "briefs/assets"));
+    await mkdir(join(root, "scores/j1"), { recursive: true });
+    await writeFile(join(root, "scores/j1/a.json"), JSON.stringify(judgeScore({ judge: "j1", brief: "a", all: 10 })));
+    const result = await runScore({ rounds: [join(root, "scores")], set: "climb", judges: ["j1"], out: join(root, "out"), draws: 1, briefsDir: join(root, "briefs") });
+    expect(result.briefs).toEqual(["a", "b"]);
+    expect(result.gate.failures).toEqual([expect.objectContaining({ kind: "missing", brief: "b" })]);
+  });
+
   test("a brief that the round set up but no judge scored fails the gate as missing", async () => {
     const root = await mkdtemp(join(tmpdir(), "climb-score-"));
     for (const n of [1, 2, 3]) {

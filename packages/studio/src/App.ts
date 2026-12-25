@@ -446,8 +446,9 @@ export const AppNoDeps = AppDef.make({
       "draft-changes",
       Stream.unwrap(Effect.map(StudioStorage, (storage) => storage.draftChanges)).pipe(Stream.map(() => AppMessage.ChangedStoredDrafts())),
     ),
-    // A program still waiting for its verdict lands before the page goes away.
-    model.editor?.parseState === "pending" &&
+    // A program still waiting for its verdict lands before the page goes away. It listens
+    // while an editor is open, so the first keystroke does not have to start it in time.
+    model.editor !== null &&
       Subscription.make(
         "page-hide",
         Stream.unwrap(Effect.map(StudioStorage, (storage) => storage.pageHides)).pipe(Stream.map(() => AppMessage.HidPage())),

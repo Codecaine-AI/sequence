@@ -38,25 +38,33 @@ export class StudioStorage extends Context.Service<StudioStorage, {
     confirm: (message) => Effect.sync(() => window.confirm(message)),
     draftChanges: windowEvents("storage", (event) =>
       event.storageArea === window.localStorage && (event.key === DRAFTS_STORAGE_KEY || event.key === null)),
-    pageHides: windowEvents("pagehide", () => true)
+    pageHides: windowEvents("pagehide", () => true, { now: true })
   })
 
   static readonly layerTest = (impl: StudioStorage["Service"]) => Layer.succeed(this, impl)
 }
 
-/** A window event as a Stream: one void per event that `keep` accepts, with the listener removed when the Stream ends. */
+/**
+ * A window event as a Stream: one void per event that `keep` accepts, with the
+ * listener removed when the Stream ends. With `now`, the fiber work an event
+ * causes, up to a Command's storage write, runs inside the listener: the
+ * browser may drop every task that a page queues while it goes away.
+ */
 function windowEvents<K extends "storage" | "pagehide">(
   type: K,
-  keep: (event: WindowEventMap[K]) => boolean
+  keep: (event: WindowEventMap[K]) => boolean,
+  options?: { readonly now: boolean }
 ): Stream.Stream<void> {
   return Stream.callback<void>((queue) =>
     Effect.acquireRelease(
-      Effect.sync(() => {
+      Effect.withFiber((fiber) => {
         const listener = (event: WindowEventMap[K]) => {
-          if (keep(event)) Queue.offerUnsafe(queue, undefined)
+          if (!keep(event)) return
+          Queue.offerUnsafe(queue, undefined)
+          if (options?.now) fiber.currentDispatcher.flush()
         }
         window.addEventListener(type, listener)
-        return listener
+        return Effect.succeed(listener)
       }),
       (listener) => Effect.sync(() => window.removeEventListener(type, listener))
     )

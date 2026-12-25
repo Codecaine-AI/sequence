@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { link, mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 import { runSetup } from "./setup.ts";
 
@@ -71,4 +71,38 @@ test("setup keeps a folder named round.json, and stops before it clears anything
   await expect(runSetup({ briefsDir: join(root, "briefs"), runDir: join(root, "run") })).rejects.toThrow();
   expect(await readFile(join(root, "run/round.json/notes.md"), "utf8")).toBe("Keep.\n");
   expect(await readFile(join(root, "run/project/old.md"), "utf8")).toBe("Old.\n");
+});
+
+test.each([
+  ["a symlink to the run folder", async (root: string) => {
+    await briefsFolder(join(root, "run"));
+    await symlink(join(root, "run"), join(root, "link"));
+    return { briefsDir: join(root, "link"), source: "run/a/brief.md" };
+  }],
+  ["a symlink into the scratch project", async (root: string) => {
+    await briefsFolder(join(root, "run/project/briefs"));
+    await symlink(join(root, "run/project/briefs"), join(root, "link"));
+    return { briefsDir: join(root, "link"), source: "run/project/briefs/a/brief.md" };
+  }],
+  ["a relative path to the run folder", async (root: string) => {
+    await briefsFolder(join(root, "run"));
+    return { briefsDir: relative(process.cwd(), join(root, "run")), source: "run/a/brief.md" };
+  }],
+  ["a relative path through a symlink", async (root: string) => {
+    await briefsFolder(join(root, "run/project/briefs"));
+    await symlink(join(root, "run"), join(root, "link"));
+    return { briefsDir: relative(process.cwd(), join(root, "link/project/briefs")), source: "run/project/briefs/a/brief.md" };
+  }],
+])("setup stops before it removes anything when --briefs is %s", async (_, arrange) => {
+  const root = await mkdtemp(join(tmpdir(), "climb-setup-"));
+  const { briefsDir, source } = await arrange(root);
+  const old = ["round.json", "project/old.md", "draw/old.md"].map((file) => join(root, "run", file));
+  await mkdir(join(root, "run/project"), { recursive: true });
+  await mkdir(join(root, "run/draw"));
+  for (const file of old) await writeFile(file, "Old.\n");
+  for (const runDir of [join(root, "run"), relative(process.cwd(), join(root, "run"))]) {
+    await expect(runSetup({ briefsDir, runDir })).rejects.toThrow(/would delete/);
+    expect(await readFile(join(root, source), "utf8")).toBe("Draw it.\n");
+    for (const file of old) expect(await readFile(file, "utf8")).toBe("Old.\n");
+  }
 });

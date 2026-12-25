@@ -1,4 +1,5 @@
 import { existsSync, realpathSync } from "node:fs";
+import { readdir, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
 /** This checkout's root: the sequence repo the climb measures. */
@@ -32,6 +33,14 @@ export function docsSystemRoot(): string {
 }
 
 export const docsMcpCli = (root = docsSystemRoot()): string => join(root, "packages/docs-mcp/src/cli.ts");
+
+/** The brief slugs of a `--briefs` folder: each `<slug>/` that holds a brief.md, sorted. */
+export async function briefFolders(briefsDir: string): Promise<string[]> {
+  const entries = await readdir(briefsDir, { withFileTypes: true });
+  const slugs = await Promise.all(entries.filter((entry) => entry.isDirectory()).map(async ({ name }) =>
+    (await stat(join(briefsDir, name, "brief.md")).catch(() => undefined))?.isFile() ? [name] : []));
+  return slugs.flat().sort();
+}
 
 /** Layout of one round folder. */
 export function runPaths(runDir: string) {

@@ -1,0 +1,42 @@
+import { expect, test } from "bun:test";
+import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { runSetup } from "./setup.ts";
+
+const briefsFolder = async (at: string) => {
+  await mkdir(join(at, "a"), { recursive: true });
+  await writeFile(join(at, "a/brief.md"), "Draw it.\n");
+};
+
+test("setup refuses a run folder that holds the source briefs, and keeps them", async () => {
+  const root = await mkdtemp(join(tmpdir(), "climb-setup-"));
+  const briefs = join(root, "briefs");
+  await briefsFolder(briefs);
+  await symlink(briefs, join(root, "link"));
+  for (const runDir of [briefs, join(root, "link")]) {
+    await expect(runSetup({ briefsDir: briefs, runDir })).rejects.toThrow(/would delete/);
+    expect(await readFile(join(briefs, "a/brief.md"), "utf8")).toBe("Draw it.\n");
+  }
+});
+
+test("setup refuses briefs inside the scratch folders that it clears", async () => {
+  const root = await mkdtemp(join(tmpdir(), "climb-setup-"));
+  const briefs = join(root, "project/briefs");
+  await briefsFolder(briefs);
+  await expect(runSetup({ briefsDir: briefs, runDir: root })).rejects.toThrow(/would delete/);
+  expect(await readFile(join(briefs, "a/brief.md"), "utf8")).toBe("Draw it.\n");
+});
+
+test("setup copies the briefs of another folder into the run folder", async () => {
+  const root = await mkdtemp(join(tmpdir(), "climb-setup-"));
+  await briefsFolder(join(root, "briefs"));
+  const input = { briefsDir: join(root, "briefs"), runDir: join(root, "run") };
+  await runSetup(input);
+  // A second round clears the first one's copy, never the source.
+  const round = await runSetup(input);
+  expect(round.briefs.map(({ slug }) => slug)).toEqual(["a"]);
+  expect(await readFile(join(root, "briefs/a/brief.md"), "utf8")).toBe("Draw it.\n");
+  expect(await readFile(join(root, "run/a/brief.md"), "utf8")).toBe("Draw it.\n");
+});

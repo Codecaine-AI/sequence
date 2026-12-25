@@ -1,6 +1,7 @@
 import { mkdir, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 
+import { briefFolders } from "./paths.ts";
 import { readRound } from "./round.ts";
 import { parseJudgeScore, SCORE_CATEGORIES, type JudgeScore, type ScoreCategory } from "./score-schema.ts";
 
@@ -290,7 +291,7 @@ export function renderTable({
 }
 
 /**
- * The set's briefs: the folders of --briefs when given. Else every brief the newest round's draws set up
+ * The set's briefs: the <slug>/brief.md folders of --briefs when given. Else every brief the newest round's draws set up
  * (the round.json beside each scores folder), plus every brief any judge scored, so a brief that no judge
  * scored still counts as missing.
  */
@@ -302,8 +303,7 @@ async function setBriefs({ briefsDir, round }: { briefsDir: string | undefined; 
     )));
     return [...new Set([...setUp.flat(), ...round.draws.flatMap((draw) => draw.scores.map((score) => score.brief))])].sort();
   }
-  const entries = await readdir(resolve(briefsDir), { withFileTypes: true });
-  return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+  return briefFolders(resolve(briefsDir));
 }
 
 export interface ScoreCommandInput {

@@ -44,8 +44,6 @@ test("closing the page right after a valid text edit saves it before the page go
   const [draft] = listDrafts()
   if (!draft) throw new Error("No draft was created")
   const program = serializeSequenceProgram({ ...draft.document, title: "Checkout sequence" })
-  // The page-hide subscription starts on the scheduler after the editor opens.
-  await new Promise((resolve) => setTimeout(resolve, 50))
   fireEvent.input(editor, { target: { value: program } })
   window.dispatchEvent(new Event("pagehide"))
 

@@ -446,13 +446,12 @@ export const AppNoDeps = AppDef.make({
       "draft-changes",
       Stream.unwrap(Effect.map(StudioStorage, (storage) => storage.draftChanges)).pipe(Stream.map(() => AppMessage.ChangedStoredDrafts())),
     ),
-    // A program still waiting for its verdict lands before the page goes away. It listens
-    // while an editor is open, so the first keystroke does not have to start it in time.
-    model.editor !== null &&
-      Subscription.make(
-        "page-hide",
-        Stream.unwrap(Effect.map(StudioStorage, (storage) => storage.pageHides)).pipe(Stream.map(() => AppMessage.HidPage())),
-      ),
+    // A program still waiting for its verdict lands before the page goes away. It listens all
+    // the time: one started by an edit could come too late for a close right after it.
+    Subscription.make(
+      "page-hide",
+      Stream.unwrap(Effect.map(StudioStorage, (storage) => storage.pageHides)).pipe(Stream.map(() => AppMessage.HidPage())),
+    ),
   ],
   head: ({ model }) => [
     // The document title is the page's h1 (layout.md rule 10).

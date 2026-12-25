@@ -34,11 +34,19 @@ export function docsSystemRoot(): string {
 
 export const docsMcpCli = (root = docsSystemRoot()): string => join(root, "packages/docs-mcp/src/cli.ts");
 
-/** The brief slugs of a `--briefs` folder: each `<slug>/` that holds a brief.md, sorted. */
+const isFile = (path: string): Promise<boolean> => stat(path).then(
+  (found) => found.isFile(),
+  (error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return false;
+    throw error;
+  },
+);
+
+/** The brief slugs of a `--briefs` folder: each `<slug>/` that holds a brief.md, sorted. One that cannot be read throws. */
 export async function briefFolders(briefsDir: string): Promise<string[]> {
   const entries = await readdir(briefsDir, { withFileTypes: true });
   const slugs = await Promise.all(entries.filter((entry) => entry.isDirectory()).map(async ({ name }) =>
-    (await stat(join(briefsDir, name, "brief.md")).catch(() => undefined))?.isFile() ? [name] : []));
+    (await isFile(join(briefsDir, name, "brief.md"))) ? [name] : []));
   return slugs.flat().sort();
 }
 

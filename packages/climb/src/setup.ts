@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 
 import { WRITING_GUIDE } from "../../sequence/src/language/index.ts";
@@ -41,11 +41,11 @@ async function refuseClearedBriefs({ briefsRoot, briefs, runRoot, cleared }: { b
   const realRoot = await realpath(runRoot).catch(() => undefined);
   if (realRoot === undefined) return;
   // rm deletes a link, not what it points to, so only the run folder itself is resolved.
-  const folders = cleared.map((folder) => join(realRoot, relative(runRoot, folder)) + sep);
+  const targets = cleared.map((folder) => join(realRoot, relative(runRoot, folder)));
   for (const slug of briefs) {
     const source = join(briefsRoot, slug, "brief.md");
     for (const path of [join(await realpath(join(briefsRoot, slug)), "brief.md"), await realpath(source)]) {
-      if (folders.some((folder) => path.startsWith(folder))) throw new Error(`Setup would delete ${source}: --run ${runRoot} clears that folder. Use another --run folder.`);
+      if (targets.some((target) => path === target || path.startsWith(target + sep))) throw new Error(`Setup would delete ${source}: --run ${runRoot} clears that folder. Use another --run folder.`);
     }
   }
 }
@@ -59,6 +59,8 @@ export async function runSetup({ briefsDir, runDir }: { briefsDir: string; runDi
 
   const cleared = [paths.project, paths.draw, ...briefs.map(paths.brief)];
   await refuseClearedBriefs({ briefsRoot, briefs, runRoot: paths.root, cleared });
+  // Read first: the way to a brief can lead through a link in a folder that is cleared.
+  const texts = new Map(await Promise.all(briefs.map(async (slug) => [slug, await readFile(join(briefsRoot, slug, "brief.md"))] as const)));
 
   // A round starts from a clean scratch project; transcripts and renders of an older round go with it.
   for (const folder of cleared) await rm(folder, { recursive: true, force: true });
@@ -75,7 +77,7 @@ export async function runSetup({ briefsDir, runDir }: { briefsDir: string; runDi
     await writeFile(join(bundle, "doc.json"), json(pageDocument({ slug, blockId, src })));
     await writeFile(sidecar, json(emptySequence(slug)));
     await mkdir(paths.brief(slug), { recursive: true });
-    await copyFile(join(briefsRoot, slug, "brief.md"), join(paths.brief(slug), "brief.md"));
+    await writeFile(join(paths.brief(slug), "brief.md"), texts.get(slug)!);
     entries.push({ slug, page: slug, blockId, src, sidecar: relative(paths.root, sidecar) });
   }
 

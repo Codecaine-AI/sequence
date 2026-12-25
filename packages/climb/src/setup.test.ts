@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { link, mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -51,15 +51,12 @@ test("setup refuses a brief that links to a file it clears", async () => {
   expect(await readFile(join(root, "run/project"), "utf8")).toBe("Draw it.\n");
 });
 
-test("setup copies a brief that it reaches through a link in a cleared folder", async () => {
+test("setup replaces an old round.json that links to a brief, and never writes through it", async () => {
   const root = await mkdtemp(join(tmpdir(), "climb-setup-"));
   await briefsFolder(join(root, "briefs"));
-  await mkdir(join(root, "run/draw"), { recursive: true });
-  await writeFile(join(root, "source.md"), "Linked.\n");
-  await symlink(join(root, "source.md"), join(root, "run/draw/pointer"));
-  await rm(join(root, "briefs/a/brief.md"));
-  await symlink(join(root, "run/draw/pointer"), join(root, "briefs/a/brief.md"));
+  await mkdir(join(root, "run"));
+  await link(join(root, "briefs/a/brief.md"), join(root, "run/round.json"));
   await runSetup({ briefsDir: join(root, "briefs"), runDir: join(root, "run") });
-  expect(await readFile(join(root, "run/a/brief.md"), "utf8")).toBe("Linked.\n");
-  expect(await readFile(join(root, "source.md"), "utf8")).toBe("Linked.\n");
+  expect(await readFile(join(root, "briefs/a/brief.md"), "utf8")).toBe("Draw it.\n");
+  expect(JSON.parse(await readFile(join(root, "run/round.json"), "utf8"))).toMatchObject({ version: 1 });
 });

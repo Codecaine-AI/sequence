@@ -187,27 +187,33 @@ describe("default text metrics (text-measure)", () => {
     const doc: SequenceDocument = {
       ...minimal,
       participants: [{ id: "p1", name: "VÅ TÄ YÖ ŤŶ", kind: "participant" }, minimal.participants[1]!],
+      // The wider table widths also break this note elsewhere.
+      items: [...minimal.items, { kind: "note", id: "kerned", anchor: "p1", side: "right", text: "VÅ TÄ YÖ ŤŶ VÅ TÄ YÖ ŤŶ VÅ TÄ YÖ ŤŶ VÅ" }],
     };
     mounted = await mountDiagram({ document: doc });
     const container = mounted.node;
     const headerWidth = (): number => Number(
       container.querySelector('.seq-participants [data-participant-id="p1"] rect')!.getAttribute("width"),
     );
+    const noteLines = (): string[] => drawnLines(container.querySelector('[data-item-id="kerned"] text')!);
     const expected = (): number => layoutSequence(doc).participants[0]!.header.width;
     await eventually(() => expect(container.querySelector(".seq-participants")).not.toBeNull());
     const exact = headerWidth();
     expect(exact).toBeCloseTo(expected(), 3);
+    const exactLines = noteLines();
 
     try {
       useTableBackend();
       expect(activeBackend().name).toBe("table");
       await eventually(() => expect(headerWidth()).toBeCloseTo(expected(), 3));
       expect(headerWidth()).toBeGreaterThan(exact + 1);
+      expect(noteLines()).not.toEqual(exactLines);
     } finally {
       await useHarfBuzz();
     }
     expect(activeBackend().name).toBe("harfbuzz");
     await eventually(() => expect(headerWidth()).toBe(exact));
+    expect(noteLines()).toEqual(exactLines);
   });
 
   test("text the bundled faces lack (CJK, emoji) still lays out", () => {

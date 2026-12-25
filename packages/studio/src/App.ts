@@ -436,7 +436,7 @@ export const AppNoDeps = AppDef.make({
     FailedSaveDraft: ($, { leaving }) => (leaving ? $.model : $.evolve({ notice: "idle" })),
     CompletedWaitBeforeHidingNotice: ($) => $.evolve({ notice: "idle" }),
   },
-  subscriptions: ({ model }) => [
+  subscriptions: () => [
     HtmlSubscription.onDocument(
       "keydown",
       (key) => (!key.defaultPrevented && isToggleShortcut(key) ? AppMessage.PressedSidebarShortcut({ repeat: key.repeat }) : undefined),

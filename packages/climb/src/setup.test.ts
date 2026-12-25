@@ -60,3 +60,15 @@ test("setup replaces an old round.json that links to a brief, and never writes t
   expect(await readFile(join(root, "briefs/a/brief.md"), "utf8")).toBe("Draw it.\n");
   expect(JSON.parse(await readFile(join(root, "run/round.json"), "utf8"))).toMatchObject({ version: 1 });
 });
+
+test("setup keeps a folder named round.json, and stops before it clears anything", async () => {
+  const root = await mkdtemp(join(tmpdir(), "climb-setup-"));
+  await briefsFolder(join(root, "briefs"));
+  await mkdir(join(root, "run/round.json"), { recursive: true });
+  await mkdir(join(root, "run/project"));
+  await writeFile(join(root, "run/round.json/notes.md"), "Keep.\n");
+  await writeFile(join(root, "run/project/old.md"), "Old.\n");
+  await expect(runSetup({ briefsDir: join(root, "briefs"), runDir: join(root, "run") })).rejects.toThrow();
+  expect(await readFile(join(root, "run/round.json/notes.md"), "utf8")).toBe("Keep.\n");
+  expect(await readFile(join(root, "run/project/old.md"), "utf8")).toBe("Old.\n");
+});

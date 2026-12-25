@@ -57,10 +57,12 @@ export async function runSetup({ briefsDir, runDir }: { briefsDir: string; runDi
   for (const slug of briefs) if (!SLUG.test(slug)) throw new Error(`Brief folder ${slug} must match ${SLUG}`);
   if (briefs.length === 0) throw new Error(`No <slug>/brief.md folders in ${briefsRoot}`);
 
-  const cleared = [paths.round, paths.project, paths.draw, ...briefs.map(paths.brief)];
-  await refuseClearedBriefs({ briefsRoot, briefs, runRoot: paths.root, cleared });
+  const cleared = [paths.project, paths.draw, ...briefs.map(paths.brief)];
+  await refuseClearedBriefs({ briefsRoot, briefs, runRoot: paths.root, cleared: [paths.round, ...cleared] });
 
   // A round starts from a clean scratch project; transcripts and renders of an older round go with it.
+  // Not recursive: a round.json that is a folder is not Climb's, so it stops the setup here.
+  await rm(paths.round, { force: true });
   for (const path of cleared) await rm(path, { recursive: true, force: true });
   await mkdir(paths.docs, { recursive: true });
   await writeFile(join(paths.project, "codecaine.docs.json"), json({ name: "Climb scratch", kind: "scratch", docsRoot: "docs", products: ["docs"] }));

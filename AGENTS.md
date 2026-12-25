@@ -9,11 +9,11 @@ Before the first Climb or full test run, run `bun run test:setup` from the Seque
 
 **Tier 2, before a PR:** there is no changed-files gate and no CI. Diff base: `origin/main`. Run the full suite of every area the diff touches:
 
-| Area | Owns | Command | Size, wall time |
+| Area | Owns | Command | Wall time |
 |---|---|---|---|
-| `packages/sequence` | Engine: schema, text language, layout, SVG render, lints, agent operations, writing guide | `bun test packages/sequence/src` | 9 files, 119 tests, under 1 s |
-| `packages/climb` | Hill-climb scorer and judge (`bun run climb`) | `bun test packages/climb/src` | 2 files, 24 tests, under 1 s |
-| `packages/studio` | Studio UI | `bun test packages/studio/tests` | under 2 s |
+| `packages/sequence` | Engine: schema, text language, layout, SVG render, lints, agent operations, writing guide | `bun test packages/sequence/src` | about 1 s |
+| `packages/climb` | Hill-climb scorer and judge (`bun run climb`) | `bun test packages/climb/src` | about 1 s |
+| `packages/studio` | Studio UI | `bun test packages/studio/src packages/studio/tests` | about 4 s |
 
 Routing rules:
 - A change in `packages/sequence/src` runs sequence and climb, plus `bun run typecheck` (studio imports the engine).

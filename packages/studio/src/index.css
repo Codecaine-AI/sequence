@@ -7,8 +7,8 @@
  * app shell's layout.css), the app's own knobs, each pointing at a --ds-*
  * token and following light and dark (data-theme on <html>), the base element
  * rules, the classes several components share (.btn, .micro-label) and the
- * shell slots App renders. main.tsx loads it before any component, so every
- * component's styles.css comes after it, as the single stylesheet did. The few
+ * shell slots App renders. main.ts loads it before any component, so every
+ * component's styles.css comes after it. The few
  * px values left are the studio's own geometry with no equal token.
  */
 

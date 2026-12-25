@@ -40,19 +40,17 @@ export type ParseSequenceProgramResult =
   | { ok: true; document: SequenceDocument }
   | { ok: false; errors: SequenceProgramError[] };
 
-const SourceLine = Schema.Struct({
-  indent: Schema.mutableKey(Schema.Number),
-  content: Schema.mutableKey(Schema.String),
-  line: Schema.mutableKey(Schema.Number)
-})
-type SourceLine = typeof SourceLine.Type
+interface SourceLine {
+  indent: number;
+  content: string;
+  line: number;
+}
 
-const Cursor = Schema.Struct({
-  source: Schema.mutableKey(Schema.String),
-  offset: Schema.mutableKey(Schema.Number),
-  line: Schema.mutableKey(Schema.Number)
-})
-type Cursor = typeof Cursor.Type
+interface Cursor {
+  source: string;
+  offset: number;
+  line: number;
+}
 
 interface ParseState {
   errors: SequenceProgramError[];
@@ -143,11 +141,7 @@ const readPositiveInteger = Effect.fnUntraced(function*(cursor: Cursor, descript
 });
 
 const expectKey = Effect.fnUntraced(function*(cursor: Cursor, key: string) {
-  skipSpaces(cursor);
-  if (!cursor.source.startsWith(`${key}=`, cursor.offset)) {
-    return yield* fail(cursor.line, `expected \`${key}=\`.`);
-  }
-  cursor.offset += key.length + 1;
+  if (!tryKey(cursor, key)) return yield* fail(cursor.line, `expected \`${key}=\`.`);
 });
 
 function tryKey(cursor: Cursor, key: string): boolean {
@@ -665,7 +659,7 @@ const renderList = (
 });
 
 const renderBlock = Effect.fnUntraced(function*(block: Block) {
-  if (block.type !== "list-item" && block.children.length) {
+  if (block.children.length) {
     return yield* unsupported(`Block ${block.id} has unsupported children`);
   }
   switch (block.type) {

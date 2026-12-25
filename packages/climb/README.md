@@ -106,7 +106,7 @@ write, and the three edit tools: `docs_sequence_set_program`,
 
 Per brief, render reads the sidecar and writes:
 
-- `diagram.svg`: `renderSequenceSvgString`, laid out with the bundled Inter
+- `diagram.svg`: `renderStandaloneSequenceSvg`, laid out with the bundled Inter
   through HarfBuzz.
 - `diagram.png`: the SVG in headless Chromium (Playwright) at scale 2. The
   page pins the light-theme `--seq-*` values from `sequenceThemeCssVars`, a

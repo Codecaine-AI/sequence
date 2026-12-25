@@ -33,8 +33,7 @@
   box-shadow: var(--ds-shadow-glass);
 }
 
-/* A hairline in the warning line color edges it on the dotted canvas (it had a
-   glass shadow); the border plus space.1 padding keeps the old 5px height. */
+/* A hairline in the warning line color edges it on the dotted canvas. */
 .stale-pill {
   position: absolute;
   top: var(--ds-space-3);

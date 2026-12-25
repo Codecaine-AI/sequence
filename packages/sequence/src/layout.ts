@@ -147,12 +147,11 @@ export const SequenceLifelineSegment = Schema.Struct({
 })
 export type SequenceLifelineSegment = typeof SequenceLifelineSegment.Type
 
-const SequenceRowBase = Schema.Struct({
-  id: Schema.mutableKey(Schema.String),
-  y: Schema.mutableKey(Schema.Number),
-  depth: Schema.mutableKey(Schema.Number)
-})
-type SequenceRowBase = typeof SequenceRowBase.Type
+interface SequenceRowBase {
+  id: string;
+  y: number;
+  depth: number;
+}
 
 export interface SequenceMessageLayout extends SequenceRowBase {
   kind: "message";
@@ -274,13 +273,10 @@ interface ScopeFragmentEvent {
 
 type ScopeEvent = ScopeMessageEvent | ScopeFragmentEvent;
 
-function implicitElse(fragment: SequenceFragment, index: number): boolean {
-  return fragment.op === "alt" && index > 0;
-}
-
+/** The guard an operand draws: its own, `[else]` for a later alt operand without one, or "" for no guard row. */
 function guardLabel(fragment: SequenceFragment, operand: SequenceOperand, index: number): string {
   if (operand.guard) return `[${operand.guard}]`;
-  return implicitElse(fragment, index) ? "[else]" : "";
+  return fragment.op === "alt" && index > 0 ? "[else]" : "";
 }
 
 function activationStep(width: number): number {
@@ -325,12 +321,11 @@ interface MutableActivation {
  * the frame and continues as one piece per operand, so it never crosses a
  * frame edge or divider that its call does not enclose.
  */
-const ActivationCut = Schema.Struct({
-  top: Schema.mutableKey(Schema.Number),
-  bottom: Schema.mutableKey(Schema.Number),
-  pieces: Schema.mutableKey(Schema.mutable(Schema.Array(Schema.Struct({ top: Schema.mutableKey(Schema.Number), bottom: Schema.mutableKey(Schema.Number) }))))
-})
-type ActivationCut = typeof ActivationCut.Type
+interface ActivationCut {
+  top: number;
+  bottom: number;
+  pieces: { top: number; bottom: number }[];
+}
 
 /**
  * A turn of a participant that no call holds active: it starts at an async
@@ -345,14 +340,12 @@ interface CallerTurn {
 }
 
 /** The frame operands that enclose a row, outermost first. */
-const RowPath = Schema.Array(Schema.Struct({ frame: Schema.mutableKey(Schema.String), operand: Schema.mutableKey(Schema.Number) }))
-type RowPath = typeof RowPath.Type
+type RowPath = readonly { frame: string; operand: number }[];
 
-const ActivationClosure = Schema.Struct({
-  endY: Schema.mutableKey(Schema.Number),
-  endMessageId: Schema.mutableKey(Schema.optionalKey(Schema.String))
-})
-type ActivationClosure = typeof ActivationClosure.Type
+interface ActivationClosure {
+  endY: number;
+  endMessageId?: string;
+}
 
 /**
  * Inter's descender is 0.242 em; text boxes reserve 0.25 em below the last
@@ -593,8 +586,7 @@ function computeLayout(
   const safeMeasure = metrics.measure;
 
   // The title band holds every title line plus the last line's descent and a
-  // grid step of air. It stays at least one row gap tall, as before, so small
-  // row gaps no longer pull the participant row up into the title.
+  // grid step of air. It stays at least one row gap tall.
   const titleLineHeight = titleFont.lineHeight ?? titleFont.size;
   const titleBand = Math.max(
     unit(rowGap),
@@ -937,9 +929,6 @@ function computeLayout(
     if (anchor.anchor === "middle") {
       return { left: anchor.x - width / 2, right: anchor.x + width / 2 };
     }
-    if (anchor.anchor === "end") {
-      return { left: anchor.x - width, right: anchor.x };
-    }
     return { left: anchor.x, right: anchor.x + width };
   };
 
@@ -1143,22 +1132,18 @@ function computeLayout(
       cursor = frameTop + fragmentTabHeight + fragmentInnerTop;
       const operandScopes: LayoutScope[] = [];
       const operandStarts: number[] = [];
-      const hasGuardRow = (operandIndex: number): boolean => {
-        const operand = item.operands[operandIndex]!;
-        return Boolean(operand.guard) || implicitElse(item, operandIndex);
-      };
       for (let operandIndex = 0; operandIndex < item.operands.length; operandIndex += 1) {
+        const operand = item.operands[operandIndex]!;
         if (operandIndex > 0) {
           // A divider sits as far below its operand's content as a bottom
           // edge does, and opens the next operand like a tab row.
           cursor += closingPad(item.operands[operandIndex - 1]!.items);
           fragmentRow.dividerYs.push(cursor);
           operandStarts.push(cursor);
-          cursor += hasGuardRow(operandIndex) ? fragmentGuardHeight : fragmentInnerTop;
+          cursor += guardLabel(item, operand, operandIndex) ? fragmentGuardHeight : fragmentInnerTop;
         } else {
           operandStarts.push(cursor);
         }
-        const operand = item.operands[operandIndex]!;
         const operandScope = layoutItems(operand.items, cursor, depth + 1);
         if (operandScope.endY === cursor) operandScope.endY += rowHeight;
         operandScopes.push(operandScope);
@@ -1548,11 +1533,8 @@ function computeLayout(
         const unmatched = unmatchedCalls.has(row.id);
         // A call with no return onto a lifeline that is already active adds
         // no bar: the open bar covers it. Self-calls still nest.
-        const covering = unmatched && row.from !== row.to
-          ? activeFor(row.to, row.y, inherited, local, closedHere)
-          : undefined;
-        if (!covering) {
-          const top = activeFor(row.to, row.y, inherited, local, closedHere);
+        const top = activeFor(row.to, row.y, inherited, local, closedHere);
+        if (!top || !unmatched || row.from === row.to) {
           const level = top ? top.level + 1 : 0;
           const center = participantX(row.to) + level * activationOffset;
           const activation: MutableActivation = {

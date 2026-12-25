@@ -7,10 +7,8 @@ import {
 } from "@codecaine-ai/sequence"
 import { Schema } from "effect"
 
-import type { StudioDraft } from "../../../../shared/draft-store"
-import { cloneSequenceDocument } from "../../../../shared/fixtures"
+import { cloneDocument, type StudioDraft } from "../../../../shared/draft-store"
 import { ParseState, ProgramError } from "./types"
-import { errorsFromOperation } from "./utils"
 
 /** Which stored draft the editor writes to: a reused id with a new generation is another draft. */
 export const DraftRef = Schema.Struct({
@@ -39,7 +37,7 @@ export type EditorState = typeof EditorState.Type
 export function openEditor(draft: StudioDraft): EditorState {
   return {
     draft: draft.generation === undefined ? { id: draft.id } : { id: draft.id, generation: draft.generation },
-    doc: cloneSequenceDocument(draft.document),
+    doc: cloneDocument(draft.document),
     savedSnapshot: JSON.stringify(draft.document),
     program: serializeSequenceProgram(draft.document),
     errors: [],
@@ -62,8 +60,8 @@ export function parseProgram(editor: EditorState): EditorState {
   const parsed = parseSequenceProgram(editor.program)
   if (!parsed.ok) return { ...editor, errors: parsed.errors, parseState: "error" }
   const applied = applySequenceOperations(editor.doc, [{ type: "setProgram", program: editor.program }])
-  if (!applied.ok) return { ...editor, errors: errorsFromOperation(applied.errors), parseState: "error" }
-  return { ...editor, doc: applied.document, errors: [], parseState: "valid" }
+  // setProgram fails only on a program that does not parse.
+  return applied.ok ? { ...editor, doc: applied.document, errors: [], parseState: "valid" } : editor
 }
 
 /** Format: the program in its canonical form, which then parses as typed text does. Errors stay as they are. */

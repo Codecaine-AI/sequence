@@ -5,7 +5,7 @@ import { styleGroupSchemas } from "./style-schema";
 
 /**
  * Deep-merge a style patch one level into a style. Shortcut fields
- * (accent, fragmentAccent, participantFill, scale) replace as before;
+ * (accent, fragmentAccent, participantFill, scale) replace the old value;
  * element groups merge per-field. `null` clears a field or a whole group;
  * omitted fields are preserved. Groups left empty by clears are dropped.
  */
@@ -58,8 +58,6 @@ export function applySequenceOperations(
         ...(parsed.document.title === undefined ? {} : { title: parsed.document.title }),
         participants: parsed.document.participants,
         items: parsed.document.items,
-        style: document.style,
-        id: document.id,
       };
       continue;
     }

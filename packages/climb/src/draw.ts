@@ -189,14 +189,13 @@ export async function runDraw({ runDir, concurrency, timeoutMs, only }: { runDir
   await docsCli({ args: ["stop"], env }).catch(() => undefined);
   const startOutput: unknown = JSON.parse(await docsCli({ args: ["start"], env }));
   if (!Value.Check(DaemonStart, startOutput)) throw new Error(`Unexpected docs-mcp start output: ${JSON.stringify(startOutput)}`);
-  const started = startOutput;
   try {
     const overlay = await readFile(paths.overlayLog, "utf8").catch(() => "");
-    const daemonLines = overlay.split("\n").filter((line) => line.startsWith(`${started.pid} `));
+    const daemonLines = overlay.split("\n").filter((line) => line.startsWith(`${startOutput.pid} `));
     if (daemonLines.length === 0) {
-      throw new Error(`The docs daemon (pid ${started.pid}) loaded no overlaid sequence module. See ${paths.overlayLog} and README.md.`);
+      throw new Error(`The docs daemon (pid ${startOutput.pid}) loaded no overlaid sequence module. See ${paths.overlayLog} and README.md.`);
     }
-    console.log(`docs daemon pid ${started.pid} at ${started.url}: ${daemonLines.length} sequence modules from this checkout (${docsRoot})`);
+    console.log(`docs daemon pid ${startOutput.pid} at ${startOutput.url}: ${daemonLines.length} sequence modules from this checkout (${docsRoot})`);
     return await pool(entries, concurrency, async (entry) => {
       console.log(`draw ${entry.slug}: started`);
       const result = await runDrawer({ entry, runDir, timeoutMs });

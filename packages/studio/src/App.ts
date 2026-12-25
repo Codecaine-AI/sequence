@@ -25,8 +25,8 @@ import { StatusPage } from "./_components/EditorPage/_components/StatusPage"
 import { GalleryPage } from "./_components/GalleryPage"
 import { StyleToggle, StyleToggleButton } from "./_components/StyleToggle"
 import { Theme, ThemeToggle } from "./_components/ThemeToggle"
-import { StudioDraft } from "./shared/draft-store"
-import { FixtureKey, MINIMAL_FIXTURE, STUDIO_FIXTURES, cloneSequenceDocument, nextDraftId } from "./shared/fixtures"
+import { cloneDocument, StudioDraft } from "./shared/draft-store"
+import { FixtureKey, MINIMAL_FIXTURE, STUDIO_FIXTURES, nextDraftId } from "./shared/fixtures"
 import { SECTION_KEY_PREFIX, SIDEBAR_KEY, STYLE_OPEN_KEY, THEME_KEY } from "./shared/prefs"
 import { StudioStorage } from "./shared/StudioStorage"
 
@@ -137,7 +137,7 @@ export class CreateDraft extends Command.Service<CreateDraft>()("studio/CreateDr
   static readonly layer = this.toLayer(Effect.gen(function*() {
     const storage = yield* StudioStorage
     return Effect.fnUntraced(function*({ source, title }) {
-      const copy = cloneSequenceDocument(source)
+      const copy = cloneDocument(source)
       copy.id = nextDraftId(yield* storage.listDrafts)
       const created = yield* storage.createDraft(copy, title)
       return created === undefined

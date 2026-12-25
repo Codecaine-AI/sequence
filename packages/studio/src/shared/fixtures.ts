@@ -16,7 +16,7 @@ export type StudioFixture = {
   document: SequenceDocument;
 };
 
-const minimalFixture: StudioFixture = {
+export const MINIMAL_FIXTURE: StudioFixture = {
   key: "minimal",
   label: "Minimal",
   document: minimal,
@@ -30,16 +30,8 @@ export const STUDIO_FIXTURES: StudioFixture[] = [
     label: "Combined fragments",
     document: combinedFragments,
   },
-  minimalFixture,
+  MINIMAL_FIXTURE,
 ];
-
-export const MINIMAL_FIXTURE = minimalFixture;
-
-export function cloneSequenceDocument(
-  document: SequenceDocument,
-): SequenceDocument {
-  return JSON.parse(JSON.stringify(document)) as SequenceDocument;
-}
 
 /** Lowest unused `draft-N` id, matching the store's historical id scheme. */
 export function nextDraftId(drafts: ReadonlyArray<StudioDraft>): string {

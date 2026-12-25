@@ -19,7 +19,7 @@ export type StudioDraft = typeof StudioDraft.Type;
 
 type DraftMap = Record<string, StudioDraft>;
 
-function cloneDocument(document: SequenceDocument): SequenceDocument {
+export function cloneDocument(document: SequenceDocument): SequenceDocument {
   return JSON.parse(JSON.stringify(document)) as SequenceDocument;
 }
 
@@ -48,8 +48,6 @@ const isStoredDraft: (value: unknown) => value is StudioDraft = Schema.is(Stored
 const decodeStoredJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
 
 function readDrafts(): DraftMap {
-  if (typeof window === "undefined") return {};
-
   try {
     const raw = window.localStorage.getItem(DRAFTS_STORAGE_KEY);
     if (!raw) return {};
@@ -70,8 +68,6 @@ function readDrafts(): DraftMap {
 }
 
 function writeDrafts(drafts: DraftMap): boolean {
-  if (typeof window === "undefined") return false;
-
   try {
     window.localStorage.setItem(DRAFTS_STORAGE_KEY, JSON.stringify(drafts));
     return true;

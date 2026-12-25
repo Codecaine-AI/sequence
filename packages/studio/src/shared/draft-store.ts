@@ -19,7 +19,7 @@ export type StudioDraft = typeof StudioDraft.Type;
 
 type DraftMap = Record<string, StudioDraft>;
 
-export function cloneDocument(document: SequenceDocument): SequenceDocument {
+function cloneDocument(document: SequenceDocument): SequenceDocument {
   return JSON.parse(JSON.stringify(document)) as SequenceDocument;
 }
 

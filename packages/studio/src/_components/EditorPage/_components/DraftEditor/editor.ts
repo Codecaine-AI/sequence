@@ -7,7 +7,8 @@ import {
 } from "@codecaine-ai/sequence"
 import { Schema } from "effect"
 
-import { cloneDocument, type StudioDraft } from "../../../../shared/draft-store"
+import type { StudioDraft } from "../../../../shared/draft-store"
+import { cloneSequenceDocument } from "../../../../shared/fixtures"
 import { ParseState, ProgramError } from "./types"
 
 /** Which stored draft the editor writes to: a reused id with a new generation is another draft. */
@@ -37,7 +38,7 @@ export type EditorState = typeof EditorState.Type
 export function openEditor(draft: StudioDraft): EditorState {
   return {
     draft: draft.generation === undefined ? { id: draft.id } : { id: draft.id, generation: draft.generation },
-    doc: cloneDocument(draft.document),
+    doc: cloneSequenceDocument(draft.document),
     savedSnapshot: JSON.stringify(draft.document),
     program: serializeSequenceProgram(draft.document),
     errors: [],

@@ -58,6 +58,8 @@ export function applySequenceOperations(
         ...(parsed.document.title === undefined ? {} : { title: parsed.document.title }),
         participants: parsed.document.participants,
         items: parsed.document.items,
+        style: document.style,
+        id: document.id,
       };
       continue;
     }

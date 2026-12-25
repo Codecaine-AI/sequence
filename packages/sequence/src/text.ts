@@ -32,8 +32,8 @@ export type SeqFont = typeof SeqFont.Type
 /**
  * Width in px of `text` drawn as one line in `font`. Layout passes text
  * exactly as the SVG draws it: single-line labels with whitespace collapsed
- * ({@link singleLineText}), wrapped note and title lines as broken. Layout
- * asks once per text and font, so the same arguments must give the same width.
+ * ({@link singleLineText}), wrapped note and title lines as broken. One layout
+ * reuses a label's width, so the same arguments must give the same width.
  */
 export type SequenceTextMeasure = (text: string, font: SeqFont) => number;
 

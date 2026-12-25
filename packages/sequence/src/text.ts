@@ -13,7 +13,7 @@
  */
 
 import { flat, type BaseTokenPath } from "@codecaine-ai/design-system";
-import { measureWidth, onBackendChange, wrapText, type FontSpec } from "@codecaine-ai/text-measure";
+import { backendSwitches, measureWidth, onBackendChange, wrapText, type FontSpec } from "@codecaine-ai/text-measure";
 import { Schema } from "effect"
 
 import { invariant } from "./lib/invariant";
@@ -32,7 +32,8 @@ export type SeqFont = typeof SeqFont.Type
 /**
  * Width in px of `text` drawn as one line in `font`. Layout passes text
  * exactly as the SVG draws it: single-line labels with whitespace collapsed
- * ({@link singleLineText}), wrapped note and title lines as broken.
+ * ({@link singleLineText}), wrapped note and title lines as broken. Layout
+ * asks once per text and font, so the same arguments must give the same width.
  */
 export type SequenceTextMeasure = (text: string, font: SeqFont) => number;
 
@@ -269,12 +270,44 @@ function wrapTextGreedy(
   return lines;
 }
 
+const NOTE_LINES_LIMIT = 500;
+const NOTE_LINES_MAX_TEXT = 1_000;
+const noteLines = new Map<string, readonly string[]>();
+let noteLinesSwitches = backendSwitches();
+
+/**
+ * The lines `make` breaks a note into, kept between layouts: a style drag or
+ * a program edit leaves most notes as they were, and breaking them is the
+ * slowest part of a layout. Only for text-measure's own line breaking, whose
+ * result depends on these arguments and the active backend alone, so a
+ * backend switch empties the cache. Each caller gets its own array.
+ */
+export function reuseNoteLines(text: string, font: SeqFont, maxWidth: number, make: () => string[]): string[] {
+  const switches = backendSwitches();
+  if (noteLinesSwitches !== switches) {
+    noteLines.clear();
+    noteLinesSwitches = switches;
+  }
+  const key = `${font.size}|${maxWidth}|${text}`;
+  const known = noteLines.get(key);
+  if (known) return [...known];
+  const lines = make();
+  // Lines from the greedy fallback are not kept: text-measure may work next time.
+  if (text.length <= NOTE_LINES_MAX_TEXT && !warned.has("wrapText")) {
+    if (noteLines.size >= NOTE_LINES_LIMIT) noteLines.clear();
+    noteLines.set(key, [...lines]);
+  }
+  return lines;
+}
+
 /** Normalized, failure-tolerant metrics consumed by layout. */
 export interface ResolvedSequenceTextMetrics {
   /** Width of a single-line label as drawn: measures {@link singleLineText} of `text`. */
   measure: SequenceTextMeasure;
   /** The lines a note or title draws (at least one; blank lines are ""). */
   wrap: SequenceTextWrap;
+  /** Widths and line breaks both come from text-measure, not from a host. */
+  isDefault: boolean;
 }
 
 /**
@@ -283,6 +316,7 @@ export interface ResolvedSequenceTextMetrics {
  * text-measure. A host measurer that throws or returns a non-finite or
  * negative width falls back to text-measure's width, and a host wrapper
  * that throws or returns no lines falls back to the default line breaking.
+ * Each width is measured once, so resolve the metrics again for each layout.
  */
 export function resolveSequenceTextMetrics(input?: SequenceMeasureInput): ResolvedSequenceTextMetrics {
   const metrics: Partial<SequenceTextMetrics> | undefined = typeof input === "function"
@@ -332,7 +366,21 @@ export function resolveSequenceTextMetrics(input?: SequenceMeasureInput): Resolv
     return drawn.length > 0 ? drawn : [""];
   };
 
-  return { measure: (text, font) => measureRaw(singleLineText(text), font), wrap };
+  // A layout asks for each label's width many times, over up to three passes.
+  // The cache lives as long as these metrics, one layoutSequence call, so a
+  // text-measure backend switch never meets an old width.
+  const widths = new Map<string, number>();
+  const measure: SequenceTextMeasure = (text, font) => {
+    const key = `${font.weight}|${font.size}|${font.lineHeight}|${font.family}|${text}`;
+    let width = widths.get(key);
+    if (width === undefined) {
+      width = measureRaw(singleLineText(text), font);
+      widths.set(key, width);
+    }
+    return width;
+  };
+
+  return { measure, wrap, isDefault: !hostMeasure && !hostWrap };
 }
 
 let textMeasureVersion = 0;

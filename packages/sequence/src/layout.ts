@@ -12,6 +12,7 @@ import type {
 } from "./schema";
 import {
   resolveSequenceTextMetrics,
+  reuseNoteLines,
   sequenceFont,
   singleLineText,
   type ResolvedSequenceTextMetrics,
@@ -498,8 +499,10 @@ export function layoutSequence(
   measure?: SequenceMeasureInput,
 ): SequenceLayout {
   const metrics = resolveSequenceTextMetrics(measure);
+  // A note breaks the same way in every pass, so the passes share the lines.
+  const noteLinesById = new Map<string, string[]>();
   let hints = NO_HINTS;
-  let pass = computeLayout(doc, metrics, hints);
+  let pass = computeLayout(doc, metrics, noteLinesById, hints);
   // Activation nesting comes out of a pass but decides column spacing: nested
   // bars move message docking points into the label's span and reach towards
   // notes. Bars nest the same way at any spacing, so one more pass reserves
@@ -520,11 +523,11 @@ export function layoutSequence(
       fullBandRows: pass.fullBandRows,
       notesBesideBars: pass.notesBesideBars,
     };
-    pass = computeLayout(doc, metrics, hints);
+    pass = computeLayout(doc, metrics, noteLinesById, hints);
   }
   const titleLineCount = pass.layout.title?.lines.length ?? 1;
   return titleLineCount > 1
-    ? computeLayout(doc, metrics, { ...hints, titleLineCount }).layout
+    ? computeLayout(doc, metrics, noteLinesById, { ...hints, titleLineCount }).layout
     : pass.layout;
 }
 
@@ -559,6 +562,7 @@ interface LayoutPass extends Omit<LayoutHints, "titleLineCount"> {
 function computeLayout(
   doc: SequenceDocument,
   metrics: ResolvedSequenceTextMetrics,
+  noteLinesById: Map<string, string[]>,
   { titleLineCount, activationDepth, dockingExcess, notesBesideBars, fullBandRows }: LayoutHints,
 ): LayoutPass {
   const rawScale = doc.style.scale;
@@ -710,11 +714,12 @@ function computeLayout(
     }
     return best;
   };
-  const noteLinesById = new Map<string, string[]>();
   const noteLines = (note: SequenceNote): string[] => {
     let lines = noteLinesById.get(note.id);
     if (!lines) {
-      lines = wrapBalanced(note.text, noteFont, noteWidth - noteInset * 2);
+      const maxWidth = noteWidth - noteInset * 2;
+      const make = (): string[] => wrapBalanced(note.text, noteFont, maxWidth);
+      lines = metrics.isDefault ? reuseNoteLines(note.text, noteFont, maxWidth, make) : make();
       noteLinesById.set(note.id, lines);
     }
     return lines;
